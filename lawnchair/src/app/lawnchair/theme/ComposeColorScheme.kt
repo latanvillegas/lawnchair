@@ -105,7 +105,7 @@ fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(
     val neutral98 = neutral(40).setLuminance(98f)
 
     if (isDark) {
-        darkColorScheme(
+        val scheme = darkColorScheme(
             primary = (vivid ?: primary(80)),
             onPrimary = (onVivid ?: primary(20)),
             primaryContainer = (vivid ?: primary(30)),
@@ -135,8 +135,13 @@ fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(
             surfaceContainer = Color.Black,
             surfaceContainerLow = Color.Black,
             surfaceContainerLowest = Color.Black,
-            surfaceTint = (vivid ?: primary(80)),
+            surfaceTint = if (vivid != null) Color.Black else primary(80),
         )
+        if (vivid != null && onVivid != null) {
+            scheme.copy(tertiaryContainer = vivid, onTertiaryContainer = onVivid)
+        } else {
+            scheme
+        }
     } else {
         lightColorScheme(
             primary = (vivid ?: primary(40)),
@@ -170,7 +175,7 @@ fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(
             surfaceContainer = Color.White,
             surfaceContainerLow = Color.White,
             surfaceContainerLowest = Color.White,
-            surfaceTint = (vivid ?: primary(40)),
+            surfaceTint = if (vivid != null) Color.White else primary(40),
         )
     }
 }
