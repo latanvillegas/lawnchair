@@ -13,6 +13,13 @@ sealed class ColorOption {
     abstract val isSupported: Boolean
     abstract val colorPreferenceEntry: ColorPreferenceEntry<ColorOption>
 
+    /** Only the six existing, opaque RGB presets opt in to the pure accent palette. */
+    internal val pureRgbAccent: Int?
+        get() = (this as? CustomColor)?.takeIf {
+            it == PureRed || it == PureGreen || it == PureBlue ||
+                it == PureCyan || it == PureYellow || it == PureMagenta
+        }?.color
+
     object SystemAccent : ColorOption() {
         override val isSupported = true
 
