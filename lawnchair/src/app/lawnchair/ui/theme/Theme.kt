@@ -43,6 +43,7 @@ import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.theme.toComposeColorScheme
+import app.lawnchair.theme.withAmoledSurfaces
 import app.lawnchair.ui.preferences.components.ThemeChoice
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.Utilities
@@ -105,7 +106,7 @@ fun getColorScheme(darkTheme: Boolean): ColorScheme {
 }
 
 private fun getPreviewColorScheme(darkTheme: Boolean) = if (darkTheme) {
-    darkColorScheme()
+    darkColorScheme().withAmoledSurfaces(darkTheme)
 } else {
     expressiveLightColorScheme()
 }

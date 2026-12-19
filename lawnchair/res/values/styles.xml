@@ -98,7 +98,9 @@
         <item name="textColorOnAccent">@color/text_color_on_accent_device_default</item>
 
         <item name="allAppsScrimColor">?android:attr/colorBackground</item>
-        <item name="allappsHeaderProtectionColor">@color/system_neutral1_700</item>
+        <item name="allappsHeaderProtectionColor">@color/background_device_default_dark</item>
+        <item name="allAppsSurfaceLow">@color/background_device_default_dark</item>
+        <item name="allAppsSurfaceHighest">@color/background_device_default_dark</item>
         <item name="allAppsAlternateTextColor">?android:textColorSecondary</item>
         <item name="focusHighlight">@color/system_neutral1_700</item>
         <item name="groupHighlight">@color/surface_dark</item>
@@ -124,7 +126,9 @@
         <item name="textColorOnAccent">@color/text_color_on_accent_device_default</item>
 
         <item name="allAppsScrimColor">?android:attr/colorBackground</item>
-        <item name="allappsHeaderProtectionColor">@color/system_neutral1_700</item>
+        <item name="allappsHeaderProtectionColor">@color/background_device_default_dark</item>
+        <item name="allAppsSurfaceLow">@color/background_device_default_dark</item>
+        <item name="allAppsSurfaceHighest">@color/background_device_default_dark</item>
         <item name="allAppsAlternateTextColor">?android:textColorSecondary</item>
         <item name="focusHighlight">@color/system_neutral1_700</item>
         <item name="groupHighlight">@color/surface_dark</item>
@@ -150,7 +154,9 @@
         <item name="textColorOnAccent">@color/text_color_on_accent_device_default</item>
 
         <item name="allAppsScrimColor">?android:attr/colorBackground</item>
-        <item name="allappsHeaderProtectionColor">@color/system_neutral1_700</item>
+        <item name="allappsHeaderProtectionColor">@color/background_device_default_dark</item>
+        <item name="allAppsSurfaceLow">@color/background_device_default_dark</item>
+        <item name="allAppsSurfaceHighest">@color/background_device_default_dark</item>
         <item name="allAppsAlternateTextColor">@color/light_drawer_text_color</item>
         <item name="focusHighlight">@color/system_neutral1_700</item>
         <item name="groupHighlight">@color/surface_dark</item>
