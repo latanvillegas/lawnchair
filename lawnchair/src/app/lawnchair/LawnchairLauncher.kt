@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
+import app.lawnchair.allapps.views.SearchContainerView
 import app.lawnchair.compat.LawnchairQuickstepCompat
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.data.wallpaper.service.WallpaperService
@@ -192,6 +193,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                     addStateListener(noStatusBarStateListener)
                 }
             }
+            (mAppsView as? SearchContainerView)?.updateStatusBarVisibility(it)
         }.launchIn(scope = lifecycleScope)
 
         preferenceManager2.statusBarClock.get().distinctUntilChanged().onEach {

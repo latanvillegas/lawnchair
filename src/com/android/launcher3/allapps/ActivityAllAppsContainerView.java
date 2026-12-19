@@ -529,7 +529,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         // If the MotionEvent is inside the handle area, and the container keeps on receiving touch
         // input, container should move down.
-        if (dragLayer.isEventOverView(mBottomSheetHandleArea, ev)) {
+        if (mBottomSheetHandleArea.isShown()
+                && dragLayer.isEventOverView(mBottomSheetHandleArea, ev)) {
             return true;
         }
         AllAppsRecyclerView rv = getActiveRecyclerView();
@@ -1121,7 +1122,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         RelativeLayout.LayoutParams layoutParams = (LayoutParams) v.getLayoutParams();
         layoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
         int topMargin = 0;
-        if (mActivityContext.getDeviceProfile().shouldShowAllAppsOnSheet()) {
+        if (shouldShowBottomSheetHandle()
+                && mActivityContext.getDeviceProfile().shouldShowAllAppsOnSheet()) {
             // Clear the bottom-sheet drag handle when search is not reserving that space.
             topMargin = getContext().getResources().getDimensionPixelSize(
                     R.dimen.bottom_sheet_handle_area_height);
@@ -1235,7 +1237,15 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
+    /** Whether the app drawer sheet has a visible drag handle and reserved handle area. */
+    protected boolean shouldShowBottomSheetHandle() {
+        return true;
+    }
+
     protected void updateBackgroundVisibility(DeviceProfile deviceProfile) {
+        int handleVisibility = shouldShowBottomSheetHandle() ? View.VISIBLE : View.GONE;
+        mBottomSheetHandle.setVisibility(handleVisibility);
+        mBottomSheetHandleArea.setVisibility(handleVisibility);
         mBottomSheetBackground.setVisibility(
                 deviceProfile.shouldShowAllAppsOnSheet() ? View.VISIBLE : View.GONE);
         // Note: The opaque sheet background and header protection are added in drawOnScrim.
@@ -1383,6 +1393,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void onDropCompleted(View target, DragObject d, boolean success) {}
 
+    /** Top system inset to reserve in this drawer, without changing global launcher insets. */
+    protected int getDrawerTopInset(Rect insets) {
+        return insets.top;
+    }
+
     @Override
     public void setInsets(Rect insets) {
         mInsets.set(insets);
@@ -1400,15 +1415,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         setLayoutParams(mlp);
 
+        int drawerTopInset = getDrawerTopInset(insets);
         if (!grid.isVerticalBarLayout() || FeatureFlags.enableResponsiveWorkspace()) {
             int topPadding = grid.allAppsPadding.top;
+            if (grid.shouldShowAllAppsOnSheet()) {
+                topPadding = Math.max(0, topPadding - (insets.top - drawerTopInset));
+            }
             if (isSearchBarFloating() && !grid.shouldShowAllAppsOnSheet()) {
                 topPadding += getResources().getDimensionPixelSize(
                         R.dimen.all_apps_additional_top_padding_floating_search);
             }
             setPadding(grid.allAppsLeftRightMargin, topPadding, grid.allAppsLeftRightMargin, 0);
         }
-        InsettableFrameLayout.dispatchInsets(this, insets);
+        if (drawerTopInset == insets.top) {
+            InsettableFrameLayout.dispatchInsets(this, insets);
+        } else {
+            Rect drawerInsets = new Rect(insets);
+            drawerInsets.top = drawerTopInset;
+            InsettableFrameLayout.dispatchInsets(this, drawerInsets);
+        }
     }
 
     /**
