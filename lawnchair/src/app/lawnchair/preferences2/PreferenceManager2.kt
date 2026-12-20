@@ -515,7 +515,7 @@ class PreferenceManager2 @Inject constructor(
     val dockIconAppearance = IconAppearancePreferences("dock")
     val folderIconAppearance = IconAppearancePreferences("folder")
 
-    inner class IconAppearancePreferences internal constructor(prefix: String) {
+    inner class IconAppearancePreferences internal constructor(private val prefix: String) {
         private fun appearanceFactor(name: String) = preference(
             key = floatPreferencesKey("${prefix}_appearance_$name"),
             defaultValue = 1f,
