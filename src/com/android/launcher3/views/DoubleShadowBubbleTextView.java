@@ -136,6 +136,10 @@ public class DoubleShadowBubbleTextView extends BubbleTextView {
     }
 
     private boolean skipDoubleShadow() {
+        if (getLabelShadowMode() != 0) {
+            // The shared BubbleTextView already installed the selected single shadow or none.
+            return true;
+        }
         int textAlpha = Color.alpha(getCurrentTextColor());
         int keyShadowAlpha = Color.alpha(mShadowInfo.getKeyShadowColor());
         int ambientShadowAlpha = Color.alpha(mShadowInfo.getAmbientShadowColor());

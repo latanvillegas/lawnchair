@@ -1,0 +1,193 @@
+name: Devlatan Preview APK
+
+# Trigger once when this workflow is introduced/updated on this exact branch.
+# A normal source push does not implicitly start another Preview.
+on:
+  push:
+    branches: [devlatan]
+    paths:
+      - '.github/workflows/devlatan-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devlatan-preview-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      intermediate-id: ${{ steps.intermediate.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - name: Install pinned SDK and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0"
+      - name: Run focused JVM tests and assemble one release variant
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ./gradlew --no-daemon --stacktrace -PlawnchairPreview=true             testLawnWithQuickstepGithubReleaseUnitTest assembleLawnWithQuickstepGithubRelease
+      - name: Verify JVM test results and select unsigned APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          files = glob.glob("build/test-results/testLawnWithQuickstepGithubReleaseUnitTest/TEST-*.xml")
+          assert files, "Missing JVM test results"
+          tests = failures = errors = skipped = 0
+          found = set()
+          for path in files:
+              root = ET.parse(path).getroot()
+              tests += int(root.get("tests", 0))
+              failures += int(root.get("failures", 0))
+              errors += int(root.get("errors", 0))
+              skipped += int(root.get("skipped", 0))
+              for case in root.findall("testcase"):
+                  if case.get("classname") == "app.lawnchair.icons.IconAppearanceMathTest":
+                      assert all(case.find(tag) is None for tag in ("failure", "error", "skipped")), "Focused test did not pass"
+                      found.add(case.get("name"))
+          assert len(found) == 4 and failures == errors == skipped == 0
+          print(f"JVM tests: {tests} passed, {failures} failures, {errors} errors, {skipped} skipped")
+          PY
+          mapfile -t apks < <(find build/outputs/apk/lawnWithQuickstepGithub/release -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          mkdir -p "$RUNNER_TEMP/preview-input"
+          cp "${apks[0]}" "$RUNNER_TEMP/preview-input/unsigned.apk"
+          sha256sum "$RUNNER_TEMP/preview-input/unsigned.apk"
+      - name: Transfer unsigned input to isolated signing runner
+        id: intermediate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preview-unsigned-${{ github.run_id }}
+          path: ${{ runner.temp }}/preview-input/unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  sign-preview:
+    needs: build
+    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: preview-unsigned-${{ github.run_id }}
+          path: ${{ runner.temp }}/preview-input
+      - name: Install pinned signing tools
+        shell: bash
+        run: sdkmanager --install "build-tools;37.0.0"
+      - name: Sign and verify ephemeral Preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/preview-sign.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          out="$RUNNER_TEMP/preview-output"
+          mkdir -p "$out"
+          export PREVIEW_PASS="$(openssl rand -hex 32)"
+          echo "::add-mask::$PREVIEW_PASS"
+          keytool -genkeypair -storetype PKCS12 -keystore "$work/preview.p12"             -storepass:env PREVIEW_PASS -keypass:env PREVIEW_PASS             -alias preview -keyalg RSA -keysize 3072 -sigalg SHA256withRSA             -validity 3650 -dname 'CN=Lawnchair Development Preview'
+          keytool -exportcert -alias preview -keystore "$work/preview.p12"             -storetype PKCS12 -storepass:env PREVIEW_PASS -file "$work/cert.der"
+          expected="$(sha256sum "$work/cert.der" | cut -d' ' -f1)"
+          "$tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/preview-input/unsigned.apk" "$work/aligned.apk"
+          "$tools/apksigner" sign --ks "$work/preview.p12" --ks-type PKCS12             --ks-key-alias preview --ks-pass env:PREVIEW_PASS --key-pass env:PREVIEW_PASS             --v4-signing-enabled false --out "$out/app-release.apk" "$work/aligned.apk"
+          unset PREVIEW_PASS
+          "$tools/apksigner" verify --verbose --print-certs "$out/app-release.apk" | tee "$work/cert-report.txt"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$work/cert-report.txt" | tr '[:upper:]' '[:lower:]')"
+          test "$expected" = "$actual"
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$work/cert-report.txt")" -eq 1
+          grep -Eq '^Signer #1 key size \(bits\): 3072$' "$work/cert-report.txt"
+          "$tools/zipalign" -c -P 16 -v 4 "$out/app-release.apk"
+          "$tools/aapt2" dump badging "$out/app-release.apk" > "$work/badging.txt"
+          grep -E "^package: name='app\.lawnchair\.preview' versionCode='1600020100'" "$work/badging.txt"
+          ! grep -q 'application-debuggable' "$work/badging.txt"
+          python3 - "$out/app-release.apk" <<'PY'
+          import struct, sys, zipfile
+          count = 0
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for name in apk.namelist():
+                  if not name.startswith(("lib/arm64-v8a/", "lib/x86_64/")) or not name.endswith(".so"):
+                      continue
+                  data = apk.read(name)
+                  assert data[:5] == b"\x7fELF\x02", name
+                  endian = "<" if data[5] == 1 else ">"
+                  phoff = struct.unpack_from(endian + "Q", data, 32)[0]
+                  phentsize, phnum = struct.unpack_from(endian + "HH", data, 54)
+                  load_count = 0
+                  for i in range(phnum):
+                      p_type, _, off, vaddr, _, _, _, align = struct.unpack_from(
+                          endian + "IIQQQQQQ", data, phoff + i * phentsize
+                      )
+                      if p_type == 1:
+                          assert align >= 16384 and off % 16384 == vaddr % 16384, (name, align)
+                          load_count += 1
+                  assert load_count, name
+                  count += 1
+                  print("ELF 16 KiB PASS:", name)
+          print(f"ELF 16 KiB verified libraries: {count}")
+          PY
+          digest="$(sha256sum "$out/app-release.apk" | cut -d' ' -f1)"
+          {
+            echo "### Verified Preview"
+            echo "Commit: $GITHUB_SHA"
+            echo "Package: app.lawnchair.preview"
+            echo "Signer: RSA 3072 PKCS12 (ephemeral)"
+            echo "Certificate SHA-256: $actual"
+            echo "APK SHA-256: $digest"
+            echo "ZIP alignment: 16 KiB PASS"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(find "$out" -maxdepth 1 -type f | wc -l)" -eq 1
+      - name: Upload the single verified APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-branch-test-apk
+          path: ${{ runner.temp }}/preview-output/app-release.apk
+          retention-days: 0
+          if-no-files-found: error
+
+  cleanup:
+    needs: [build, sign-preview]
+    if: needs.sign-preview.result == 'success' && needs.build.outputs.intermediate-id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Delete only this run's unsigned transfer and verify final artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTERMEDIATE_ID: ${{ needs.build.outputs.intermediate-id }}
+        run: |
+          set -euo pipefail
+          [[ "$INTERMEDIATE_ID" =~ ^[0-9]+$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts/$INTERMEDIATE_ID"
+          test "$(gh api "$endpoint" --jq '.workflow_run.id')" = "$GITHUB_RUN_ID"
+          test "$(gh api "$endpoint" --jq '.name')" = "preview-unsigned-$GITHUB_RUN_ID"
+          gh api -X DELETE "$endpoint"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"             --jq '.artifacts | map(select(.expired == false)) | map(.name)' | tee "$RUNNER_TEMP/artifacts.json"
+          jq -e '. == ["app-branch-test-apk"]' "$RUNNER_TEMP/artifacts.json"

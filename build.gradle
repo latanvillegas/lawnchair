@@ -125,6 +125,8 @@ allprojects {
     }
 }
 
+final def lawnchairPreview = providers.gradleProperty("lawnchairPreview").map { it == "true" }.getOrElse(false)
+
 final def buildCommit = providers.exec {
     commandLine('git', 'rev-parse', '--short=7', 'HEAD')
 }.standardOutput.asText.get().trim()
@@ -206,17 +208,22 @@ android {
     }.flatten().findAll { it.exists() }.toArray()
 
     def releaseSigning
-    try {
-        def keystoreProperties = new Properties()
-        keystoreProperties.load(rootProject.file("keystore.properties").newInputStream())
-        releaseSigning = signingConfigs.create("release") {
-            keyAlias keystoreProperties['keyAlias']
-            keyPassword keystoreProperties['keyPassword']
-            storeFile rootProject.file(keystoreProperties['storeFile'])
-            storePassword keystoreProperties['storePassword']
+    if (lawnchairPreview) {
+        // Preview is signed only after assembly, using a fresh key on the signing runner.
+        releaseSigning = null
+    } else {
+        try {
+            def keystoreProperties = new Properties()
+            keystoreProperties.load(rootProject.file("keystore.properties").newInputStream())
+            releaseSigning = signingConfigs.create("release") {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        } catch (Exception ignored) {
+            releaseSigning = signingConfigs.debug
         }
-    } catch (Exception ignored) {
-        releaseSigning = signingConfigs.debug
     }
 
     buildTypes {
@@ -236,7 +243,7 @@ android {
         }
 
         release {
-            resValue("string", "derived_app_name", "Lawnchair")
+            resValue("string", "derived_app_name", lawnchairPreview ? "Lawnchair (Preview)" : "Lawnchair")
             minifyEnabled true
             shrinkResources true
             pseudoLocalesEnabled false
@@ -267,7 +274,7 @@ android {
         }
 
         github {
-            applicationId 'app.lawnchair'
+            applicationId(lawnchairPreview ? 'app.lawnchair.preview' : 'app.lawnchair')
             dimension "channel"
         }
 
@@ -288,6 +295,9 @@ android {
     }
 
     sourceSets {
+        test {
+            java.srcDirs = ['tests/previewUnitTests/src']
+        }
         main {
             res.srcDirs = ['res']
 
@@ -378,6 +388,7 @@ composeCompiler {
 addFrameworkJar('framework-16.jar')
 
 dependencies {
+    testImplementation libs.junit
     implementation projects.iconloaderlib
     implementation projects.searchuilib
     implementation projects.animationlib

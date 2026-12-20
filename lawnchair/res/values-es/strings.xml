@@ -17,4 +17,22 @@
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="generic_smartspace_concatenated_desc">%1$s, %2$s</string>
     <string name="accessibility_smartspace_page">Página %1$d de %2$d</string>
+    <string name="icon_appearance">Apariencia de los iconos</string>
+    <string name="label_appearance">Apariencia de las etiquetas</string>
+    <string name="icon_brightness">Brillo de los iconos</string>
+    <string name="icon_saturation">Saturación de los iconos</string>
+    <string name="icon_contrast">Contraste de los iconos</string>
+    <string name="icon_opacity">Opacidad de los iconos</string>
+    <string name="label_brightness">Brillo de las etiquetas</string>
+    <string name="label_opacity">Opacidad de las etiquetas</string>
+    <string name="label_spacing">Separación entre icono y etiqueta</string>
+    <string name="label_weight">Grosor de las etiquetas</string>
+    <string name="label_weight_medium">Medio</string>
+    <string name="label_weight_bold">Negrita</string>
+    <string name="label_shadow">Sombra de las etiquetas</string>
+    <string name="label_shadow_on">Activada</string>
+    <string name="label_shadow_off">Desactivada</string>
+    <string name="drawer_label_color">Color de las etiquetas del cajón</string>
+    <string name="reset_icon_appearance">Restablecer apariencia</string>
+    <string name="reset_icon_appearance_confirm">¿Restablecer la apariencia de los iconos y etiquetas de esta sección?</string>
 </resources>

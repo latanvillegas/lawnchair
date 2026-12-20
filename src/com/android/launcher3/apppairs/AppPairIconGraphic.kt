@@ -22,6 +22,7 @@ import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.FrameLayout
+import app.lawnchair.icons.IconAppearance
 import androidx.annotation.OpenForTesting
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener
@@ -74,7 +75,9 @@ constructor(context: Context, attrs: AttributeSet? = null) :
     fun init(icon: AppPairIcon, container: Int) {
         parentIcon = icon
         drawParams = AppPairIconDrawingParams(context, container)
-        drawable = composeDrawable(icon.info, drawParams)
+        drawable = composeDrawable(icon.info, drawParams).apply {
+            setIconAppearance(IconAppearance.forDisplay(context, container, icon.info))
+        }
 
         // Center the drawable area in the larger icon canvas
         val lp: LayoutParams = layoutParams as LayoutParams
@@ -129,7 +132,9 @@ constructor(context: Context, attrs: AttributeSet? = null) :
 
     /** Updates the icon drawable and redraws it */
     fun redraw() {
-        drawable = composeDrawable(parentIcon.info, drawParams)
+        drawable = composeDrawable(parentIcon.info, drawParams).apply {
+            setIconAppearance(IconAppearance.forDisplay(context, parentIcon.container, parentIcon.info))
+        }
         invalidate()
     }
 

@@ -237,6 +237,20 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         icon.setTag(folderInfo);
         icon.setOnClickListener(activity.getItemOnClickListener());
         icon.mInfo = folderInfo;
+        var appearance = icon.getPreviewAppearance();
+        int baseSpacing = icon.isInAppDrawer()
+                ? grid.getAllAppsProfile().getIconDrawablePaddingPx()
+                : grid.iconDrawablePaddingPx;
+        int available = icon.isInAppDrawer()
+                ? grid.getAllAppsProfile().getCellHeightPx()
+                : grid.cellHeightPx;
+        var metrics = icon.mFolderName.getPaint().getFontMetrics();
+        int maxTop = available - (int) Math.ceil(metrics.bottom - metrics.top);
+        if (appearance.getLabelSpacing() != 1f) {
+            lp.topMargin = Math.max(lp.topMargin - baseSpacing,
+                    Math.min(maxTop, lp.topMargin - baseSpacing + appearance.spacing(baseSpacing)));
+            icon.mFolderName.setLayoutParams(lp);
+        }
         icon.mActivity = activity;
         icon.mDotRenderer = grid.mDotRendererWorkSpace;
 
@@ -677,6 +691,20 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         drawDot(canvas);
     }
 
+    private app.lawnchair.icons.IconAppearance mPreviewAppearance;
+    private int mPreviewAppearanceContainer;
+
+    app.lawnchair.icons.IconAppearance getPreviewAppearance() {
+        if (mInfo == null) return app.lawnchair.icons.IconAppearance.DEFAULT;
+        if (mPreviewAppearance == null || mPreviewAppearanceContainer != mInfo.container) {
+            mPreviewAppearanceContainer = mInfo.container;
+            mPreviewAppearance = app.lawnchair.icons.IconAppearance.forDisplay(getContext(),
+                    isInAppDrawer() ? BubbleTextView.DISPLAY_ALL_APPS : BubbleTextView.DISPLAY_WORKSPACE,
+                    mInfo);
+        }
+        return mPreviewAppearance;
+    }
+
     public void drawDot(Canvas canvas) {
         if (!mForceHideDot && (hasDot() || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
@@ -844,7 +872,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         int left = (getWidth() - iconSize) / 2;
         int top = getPaddingTop();
         mCoverDrawable.setBounds(left, top, left + iconSize, top + iconSize);
-        mCoverDrawable.draw(canvas);
+        getPreviewAppearance().drawIcon(canvas, mCoverDrawable);
     }
 
     public void onTitleChanged(CharSequence title) {

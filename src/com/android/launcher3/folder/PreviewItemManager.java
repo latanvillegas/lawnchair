@@ -43,6 +43,7 @@ import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.apppairs.AppPairIcon;
+import com.android.launcher3.apppairs.AppPairIconDrawable;
 import com.android.launcher3.apppairs.AppPairIconDrawingParams;
 import com.android.launcher3.apppairs.AppPairIconGraphic;
 import com.android.launcher3.model.data.AppPairInfo;
@@ -164,13 +165,14 @@ public class PreviewItemManager {
 
     public void drawParams(Canvas canvas, ArrayList<PreviewItemDrawingParams> params,
             PointF offset, boolean shouldClipPath, Path clipPath) {
+        var appearance = mIcon.getPreviewAppearance();
         // The first item should be drawn last (ie. on top of later items)
         for (int i = params.size() - 1; i >= 0; i--) {
             PreviewItemDrawingParams p = params.get(i);
             if (!p.hidden) {
                 // Exiting param should always be clipped.
                 boolean isExiting = p.index == EXIT_INDEX;
-                drawPreviewItem(canvas, p, offset, isExiting | shouldClipPath, clipPath);
+                drawPreviewItem(canvas, p, offset, isExiting | shouldClipPath, clipPath, appearance);
             }
         }
     }
@@ -200,7 +202,7 @@ public class PreviewItemManager {
      * @param clipPath       The clip path of the folder icon.
      */
     private void drawPreviewItem(Canvas canvas, PreviewItemDrawingParams params, PointF offset,
-            boolean shouldClipPath, Path clipPath) {
+            boolean shouldClipPath, Path clipPath, app.lawnchair.icons.IconAppearance appearance) {
         canvas.save();
         if (shouldClipPath) {
             canvas.clipPath(clipPath);
@@ -214,7 +216,12 @@ public class PreviewItemManager {
             canvas.save();
             canvas.translate(-bounds.left, -bounds.top);
             canvas.scale(mIntrinsicIconSize / bounds.width(), mIntrinsicIconSize / bounds.height());
-            d.draw(canvas);
+            if (d instanceof AppPairIconDrawable pair) {
+                pair.setIconAppearance(appearance);
+                pair.draw(canvas);
+            } else {
+                appearance.drawIcon(canvas, d);
+            }
             canvas.restore();
         }
         canvas.restore();

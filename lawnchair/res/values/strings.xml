@@ -1111,4 +1111,22 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+    <string name="icon_appearance">Icon appearance</string>
+    <string name="label_appearance">Label appearance</string>
+    <string name="icon_brightness">Icon brightness</string>
+    <string name="icon_saturation">Icon saturation</string>
+    <string name="icon_contrast">Icon contrast</string>
+    <string name="icon_opacity">Icon opacity</string>
+    <string name="label_brightness">Label brightness</string>
+    <string name="label_opacity">Label opacity</string>
+    <string name="label_spacing">Icon and label spacing</string>
+    <string name="label_weight">Label weight</string>
+    <string name="label_weight_medium">Medium</string>
+    <string name="label_weight_bold">Bold</string>
+    <string name="label_shadow">Label shadow</string>
+    <string name="label_shadow_on">On</string>
+    <string name="label_shadow_off">Off</string>
+    <string name="drawer_label_color">App drawer label color</string>
+    <string name="reset_icon_appearance">Reset appearance</string>
+    <string name="reset_icon_appearance_confirm">Reset icon and label appearance for this section?</string>
 </resources>

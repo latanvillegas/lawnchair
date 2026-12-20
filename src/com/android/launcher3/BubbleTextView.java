@@ -49,6 +49,7 @@ import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
@@ -111,6 +112,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Objects;
 
+import app.lawnchair.icons.IconAppearance;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.gestures.IconGestureListener;
@@ -138,7 +140,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public static final int DISPLAY_PREDICTION_ROW = 8;
     public static final int DISPLAY_SEARCH_RESULT_APP_ROW = 9;
 
-    private static final int DISPLAY_DRAWER_FOLDER = 10;
+    public static final int DISPLAY_DRAWER_FOLDER = 10;
 
     private static final float MIN_LETTER_SPACING = -0.05f;
     private static final int MAX_SEARCH_LOOP_COUNT = 20;
@@ -209,6 +211,15 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private ColorStateList mTextColorStateList;
     @ViewDebug.ExportedProperty(category = "launcher")
     private float mTextAlpha = 1;
+    private IconAppearance mAppearance = IconAppearance.DEFAULT;
+    private Typeface mAppearanceBaseTypeface;
+    private int mAppearanceBasePadding;
+    private float mAppearanceShadowRadius;
+    private float mAppearanceShadowDx;
+    private float mAppearanceShadowDy;
+    private int mAppearanceShadowColor;
+    private boolean mAppearanceBaseCaptured;
+
 
     @ViewDebug.ExportedProperty(category = "launcher")
     private DotInfo mDotInfo;
@@ -513,6 +524,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @VisibleForTesting
     @UiThread
     public void applyIconAndLabel(ItemInfoWithIcon info) {
+        updateIconAppearance(info);
         FastBitmapDrawable oldIcon = mIcon;
         if (!canReuseIcon(info)) {
             setNonPendingIcon(info);
@@ -925,6 +937,18 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
     @Override
     public void onDraw(Canvas canvas) {
+        if (getLabelShadowMode() == 1) {
+            int alpha = Color.alpha(getCurrentTextColor());
+            if (alpha == 0) {
+                getPaint().clearShadowLayer();
+            } else {
+                float density = getResources().getDisplayMetrics().density;
+                getPaint().setShadowLayer(2 * density, 0, density,
+                        Color.argb(alpha, 0, 0, 0));
+            }
+        } else if (getLabelShadowMode() == 2) {
+            getPaint().clearShadowLayer();
+        }
         super.onDraw(canvas);
         drawDotIfNecessary(canvas);
         drawRunningAppIndicatorIfNecessary(canvas);
@@ -1078,6 +1102,18 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int height = MeasureSpec.getSize(heightMeasureSpec);
+        if (mAppearanceBaseCaptured && mAppearance.getLabelSpacing() != 1f
+                && mIcon != null && !mLayoutHorizontal) {
+            int wanted = mAppearance.spacing(mAppearanceBasePadding);
+            if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                Paint.FontMetrics metrics = getPaint().getFontMetrics();
+                int textHeight = (int) Math.ceil(metrics.bottom - metrics.top)
+                        * Math.max(shouldUseTwoLine() ? 2 : 1, getCellSpecMaxTextLineCount());
+                wanted = Math.min(wanted, Math.max(0, height - mIconSize - textHeight
+                        - (mCenterVertically ? 0 : getPaddingTop() + getPaddingBottom())));
+            }
+            if (wanted != getCompoundDrawablePadding()) setCompoundDrawablePadding(wanted);
+        }
         if (mCenterVertically) {
             Paint.FontMetrics fm = getPaint().getFontMetrics();
             int cellHeightPx = mIconSize + getCompoundDrawablePadding() +
@@ -1099,7 +1135,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (shouldUseTwoLine() && (mLastOriginalText != null)) {
             int allowedVerticalSpace = height - getPaddingTop() - getPaddingBottom()
                     - mDeviceProfile.getAllAppsProfile().getIconSizePx()
-                    - mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx();
+                    - (mAppearance != null && mAppearance.getLabelSpacing() != 1f
+                            ? getCompoundDrawablePadding()
+                            : mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx());
             CharSequence modifiedString = modifyTitleToSupportMultiLine(
                     MeasureSpec.getSize(widthMeasureSpec) - getCompoundPaddingLeft()
                             - getCompoundPaddingRight(),
@@ -1186,11 +1224,88 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             mTextColorStateList = colors;
         }
 
-        if (Float.compare(mTextAlpha, 1) == 0) {
+        if (Float.compare(mTextAlpha, 1) == 0
+                && (mAppearance == null || !mAppearance.hasLabelColorChanges())) {
             super.setTextColor(colors);
         } else {
             super.setTextColor(getModifiedColor());
         }
+    }
+
+    @Override
+    protected void drawableStateChanged() {
+        super.drawableStateChanged();
+        if (mAppearance != null && mAppearance.hasLabelColorChanges()) {
+            super.setTextColor(getModifiedColor());
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Object tag = getTag();
+        int display = mDisplay;
+        if (getParent() instanceof FolderIcon folder) {
+            tag = folder.getTag();
+            if (folder.isInAppDrawer()) display = DISPLAY_ALL_APPS;
+        } else if (getParent() instanceof com.android.launcher3.apppairs.AppPairIcon pair) {
+            tag = pair.getTag();
+            display = pair.getContainer();
+        }
+        if (tag instanceof ItemInfo info) {
+            updateIconAppearance(display, info);
+        }
+    }
+
+    private void updateIconAppearance(ItemInfo info) {
+        updateIconAppearance(mDisplay, info);
+    }
+
+    private void updateIconAppearance(int display, ItemInfo info) {
+        IconAppearance appearance = IconAppearance.forDisplay(getContext(), display, info);
+        if (appearance.equals(mAppearance)) return;
+        if (!mAppearanceBaseCaptured) {
+            mAppearanceBaseTypeface = getTypeface();
+            mAppearanceBasePadding = getCompoundDrawablePadding();
+            mAppearanceShadowRadius = getShadowRadius();
+            mAppearanceShadowDx = getShadowDx();
+            mAppearanceShadowDy = getShadowDy();
+            mAppearanceShadowColor = getShadowColor();
+            mAppearanceBaseCaptured = true;
+        }
+        IconAppearance previous = mAppearance;
+        mAppearance = appearance;
+        Typeface base = mAppearanceBaseTypeface;
+        if (appearance.getLabelWeight() == 0 && previous.getLabelWeight() != 0) {
+            setTypeface(base);
+        } else if (appearance.getLabelWeight() != 0 && android.os.Build.VERSION.SDK_INT >= 28) {
+            int weight = appearance.getLabelWeight() == 1 ? 500 : 700;
+            setTypeface(Typeface.create(base, Math.max(base == null ? 400 : base.getWeight(), weight),
+                    base != null && base.isItalic()));
+        } else if (appearance.getLabelWeight() != 0) {
+            setTypeface(base, appearance.getLabelWeight() == 2 ? Typeface.BOLD : Typeface.NORMAL);
+        }
+        if (appearance.getLabelShadow() == 1) {
+            float density = getResources().getDisplayMetrics().density;
+            setShadowLayer(2 * density, 0, density, Color.BLACK);
+        } else if (appearance.getLabelShadow() == 2) {
+            setShadowLayer(0, 0, 0, Color.TRANSPARENT);
+        } else if (previous.getLabelShadow() != 0) {
+            setShadowLayer(mAppearanceShadowRadius, mAppearanceShadowDx, mAppearanceShadowDy,
+                    mAppearanceShadowColor);
+        }
+        if (appearance.getLabelSpacing() != previous.getLabelSpacing()) {
+            setCompoundDrawablePadding(appearance.spacing(mAppearanceBasePadding));
+        }
+        setTextAlpha(mTextAlpha);
+        if (mIcon != null && mIsIconVisible
+                && (appearance.getHasIconChanges() || previous.getHasIconChanges())) {
+            applyCompoundDrawables(mIcon);
+        }
+    }
+
+    protected int getLabelShadowMode() {
+        return mAppearance == null ? 0 : mAppearance.getLabelShadow();
     }
 
     public boolean shouldTextBeVisible() {
@@ -1228,6 +1343,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (mTextAlpha == 0) {
             // Special case to prevent text shadows in high contrast mode
             return Color.TRANSPARENT;
+        }
+        if (mAppearance != null && mAppearance.hasLabelColorChanges()) {
+            int color = mTextColorStateList == null || shouldDrawAppContrastTile() ? mTextColor
+                    : mTextColorStateList.getColorForState(getDrawableState(), mTextColor);
+            return mAppearance.modifyLabelColor(color, mTextAlpha);
         }
         return setColorAlphaBound(mTextColor, Math.round(Color.alpha(mTextColor) * mTextAlpha));
     }
@@ -1495,7 +1615,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
         icon.setBounds(0, 0, mIconSize, mIconSize);
 
-        updateIcon(icon);
+        updateIcon(mAppearance == null ? icon : mAppearance.wrap(icon));
 
         // If the current icon is a placeholder color, animate its update.
         if (mIcon != null

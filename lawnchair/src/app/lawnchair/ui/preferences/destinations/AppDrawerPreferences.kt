@@ -40,6 +40,7 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.components.IconAppearancePreferences
 import app.lawnchair.ui.preferences.components.AppDrawerHapticFeedbackPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
@@ -201,6 +202,7 @@ fun AppDrawerPreferences(
                 )
             }
         }
+        IconAppearancePreferences(prefs2.drawerIconAppearance, showDrawerLabels.state.value, allowLabelColor = true)
         PreferenceGroup(heading = stringResource(id = R.string.advanced)) {
             SwitchPreference(
                 label = stringResource(id = R.string.pref_all_apps_remember_position_title),

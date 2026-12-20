@@ -24,6 +24,7 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.components.IconAppearancePreferences
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
@@ -107,5 +108,6 @@ fun FolderPreferences(
                 )
             }
         }
+        IconAppearancePreferences(prefs2.folderIconAppearance, homeScreenLabelsAdapter.state.value)
     }
 }

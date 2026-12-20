@@ -19,6 +19,13 @@ class ColorPreferenceModelList @Inject constructor(
         val prefs = PreferenceManager2.getInstance(context)
         registerModel(
             ColorPreferenceModel(
+                prefObject = prefs.drawerIconAppearance.labelColor,
+                labelRes = R.string.drawer_label_color,
+                dynamicEntries = dynamicColorsWithDefault,
+            ),
+        )
+        registerModel(
+            ColorPreferenceModel(
                 prefObject = prefs.accentColor,
                 labelRes = R.string.accent_color,
                 dynamicEntries = dynamicColors,

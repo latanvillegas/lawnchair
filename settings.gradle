@@ -17,13 +17,14 @@ plugins {
 }
 
 def isCI = providers.environmentVariable('CI').present
+def lawnchairPreview = providers.gradleProperty('lawnchairPreview').map { it == 'true' }.getOrElse(false)
 
 develocity {
     buildScan {
         termsOfUseUrl = "https://gradle.com/terms-of-service"
         termsOfUseAgree = "yes"
         publishing {
-            onlyIf { isCI }
+            onlyIf { isCI && !lawnchairPreview }
         }
     }
 }

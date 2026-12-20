@@ -38,6 +38,11 @@ public class AppPairIconDrawable extends Drawable {
     private final AppPairIconDrawingParams mP;
     private final FastBitmapDrawable mIcon1;
     private final FastBitmapDrawable mIcon2;
+    private app.lawnchair.icons.IconAppearance mAppearance = app.lawnchair.icons.IconAppearance.DEFAULT;
+
+    public void setIconAppearance(app.lawnchair.icons.IconAppearance appearance) {
+        mAppearance = appearance;
+    }
 
     /**
      * Null values to use with
@@ -84,7 +89,7 @@ public class AppPairIconDrawable extends Drawable {
             );
         }
 
-        mIcon1.draw(canvas);
+        mAppearance.drawIcon(canvas, mIcon1);
         canvas.restore();
 
         // Draw second icon.
@@ -102,7 +107,7 @@ public class AppPairIconDrawable extends Drawable {
             );
         }
 
-        mIcon2.draw(canvas);
+        mAppearance.drawIcon(canvas, mIcon2);
         canvas.restore();
     }
 

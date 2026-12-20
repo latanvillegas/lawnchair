@@ -136,6 +136,19 @@ public class AppPairIcon extends FrameLayout implements DraggableView, Reorderab
         lp.topMargin = container == DISPLAY_FOLDER
                 ? grid.folderChildIconSizePx + grid.folderChildDrawablePaddingPx
                 : grid.iconSizePx + grid.iconDrawablePaddingPx;
+        var appearance = app.lawnchair.icons.IconAppearance.forDisplay(
+                icon.getContext(), container, appPairInfo);
+        int baseSpacing = container == DISPLAY_FOLDER
+                ? grid.folderChildDrawablePaddingPx : grid.iconDrawablePaddingPx;
+        int available = container == DISPLAY_FOLDER
+                ? grid.folderCellHeightPx : grid.cellHeightPx;
+        var metrics = icon.mAppPairName.getPaint().getFontMetrics();
+        int maxTop = available - (int) Math.ceil(metrics.bottom - metrics.top);
+        if (appearance.getLabelSpacing() != 1f) {
+            lp.topMargin = Math.max(lp.topMargin - baseSpacing,
+                    Math.min(maxTop, lp.topMargin - baseSpacing + appearance.spacing(baseSpacing)));
+            icon.mAppPairName.setLayoutParams(lp);
+        }
         // For some reason, app icons have setIncludeFontPadding(false) inside folders, so we set it
         // here to match that.
         icon.mAppPairName.setIncludeFontPadding(container != DISPLAY_FOLDER);

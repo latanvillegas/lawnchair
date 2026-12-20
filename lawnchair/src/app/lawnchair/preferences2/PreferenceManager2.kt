@@ -509,6 +509,56 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.recreate() },
     )
 
+    // Appearance preferences are neutral by default and never rebuild the icon cache.
+    val homeIconAppearance = IconAppearancePreferences("home")
+    val drawerIconAppearance = IconAppearancePreferences("drawer")
+    val dockIconAppearance = IconAppearancePreferences("dock")
+    val folderIconAppearance = IconAppearancePreferences("folder")
+
+    inner class IconAppearancePreferences internal constructor(prefix: String) {
+        private fun appearanceFactor(name: String) = preference(
+            key = floatPreferencesKey("${prefix}_appearance_$name"),
+            defaultValue = 1f,
+            onSet = { withFreshCache { reloadHelper.recreate() } },
+        )
+
+        private fun appearanceMode(name: String) = preference(
+            key = intPreferencesKey("${prefix}_appearance_$name"),
+            defaultValue = 0,
+            onSet = { withFreshCache { reloadHelper.recreate() } },
+        )
+
+        val brightness = appearanceFactor("brightness")
+        val saturation = appearanceFactor("saturation")
+        val contrast = appearanceFactor("contrast")
+        val opacity = appearanceFactor("opacity")
+        val labelBrightness = appearanceFactor("label_brightness")
+        val labelOpacity = appearanceFactor("label_opacity")
+        val labelSpacing = appearanceFactor("label_spacing")
+        val labelWeight = appearanceMode("label_weight")
+        val labelShadow = appearanceMode("label_shadow")
+        val labelColor = preference(
+            key = stringPreferencesKey("${prefix}_appearance_label_color"),
+            defaultValue = ColorOption.Default as ColorOption,
+            parse = ColorOption::fromString,
+            save = ColorOption::toString,
+            onSet = { withFreshCache { reloadHelper.recreate() } },
+        )
+
+        fun reset() {
+            scope.launch {
+                preferencesDataStore.edit { values ->
+                    listOf(
+                        brightness.key, saturation.key, contrast.key, opacity.key,
+                        labelBrightness.key, labelOpacity.key, labelSpacing.key,
+                        labelWeight.key, labelShadow.key, labelColor.key,
+                    ).forEach { values.remove(it) }
+                }
+                withFreshCache { reloadHelper.recreate() }
+            }
+        }
+    }
+
     val homeIconSizeFactor = preference(
         key = floatPreferencesKey(name = "home_icon_size_factor"),
         defaultValue = resourceProvider.getFloat(R.dimen.config_default_home_icon_size_factor),

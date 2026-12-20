@@ -35,6 +35,7 @@ import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.components.IconAppearancePreferences
 import app.lawnchair.ui.preferences.components.DummyLauncherBox
 import app.lawnchair.ui.preferences.components.DummyLauncherLayout
 import app.lawnchair.ui.preferences.components.WallpaperPreview
@@ -87,6 +88,7 @@ fun DockPreferences(modifier: Modifier = Modifier) {
                     label = stringResource(id = R.string.show_labels),
                 )
             }
+            IconAppearancePreferences(prefs2.dockIconAppearance, prefs2.enableLabelInDock.getAdapter().state.value)
         }
     }
 }
