@@ -2,7 +2,7 @@ name: Devlatan Preview APK
 
 # Trigger once when this workflow is introduced/updated on this exact branch.
 # A normal source push does not implicitly start another Preview.
-# Preview checkpoint: remove unused settings and background work (b68d6bbc).
+# Preview checkpoint: restore advanced icon settings in Spanish (6c807cf0).
 on:
   push:
     branches: [devlatan]

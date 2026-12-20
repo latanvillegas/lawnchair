@@ -48,4 +48,14 @@
     <string name="privacy_web_suggestions_description">Envía el texto de búsqueda al proveedor web seleccionado. La búsqueda web manual sigue disponible al desactivarlo.</string>
     <string name="privacy_crash_upload">Permitir subir informes de errores</string>
     <string name="privacy_crash_upload_description">Habilita la subida manual a katb.in. El informe completo solo se envía al pulsar Subir; se puede seguir compartiendo localmente.</string>
+    <string name="advanced_icon_settings_title">Ajustes avanzados de iconos</string>
+    <string name="always_reload_icons_label">Recargar iconos siempre</string>
+    <string name="always_reload_icons_description">Evita la caché para recargar los iconos inmediatamente al cambiar el tema o el color de acento.</string>
+    <string name="always_reload_icons_warning">Los iconos se actualizarán con frecuencia, lo que puede afectar al rendimiento. Desactiva esta opción si tu paquete de iconos no se actualiza regularmente.</string>
+    <string name="shadow_bg_icons_label">Mostrar sombra detrás de los iconos</string>
+    <string name="auto_adaptive_icons_label">Iconos adaptativos automáticos</string>
+    <string name="adaptive_icon_background_description">Usa un brillo de fondo del 100 % para obtener el color blanco.</string>
+    <string name="reshape_unthemed_icons_title">Adaptar la forma de los iconos sin tema</string>
+    <string name="reshape_unthemed_icons_description">Añadiendo un fondo</string>
+    <string name="background_lightness_label">Brillo del fondo</string>
 </resources>

@@ -8,6 +8,7 @@ import app.lawnchair.ui.preferences.navigation.BackupAndRestore
 import app.lawnchair.ui.preferences.navigation.ExperimentalFeatures
 import app.lawnchair.ui.preferences.navigation.Folders
 import app.lawnchair.ui.preferences.navigation.General
+import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
 import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import app.lawnchair.ui.preferences.navigation.Gestures
@@ -236,6 +237,17 @@ object SettingsSearchIndex {
             R.string.general_label,
             R.string.icon_shape_label,
             destination = GeneralIconShape(),
+        )
+        addSection(
+            General,
+            R.string.general_label,
+            R.string.advanced_icon_settings_title,
+            R.string.always_reload_icons_label,
+            R.string.shadow_bg_icons_label,
+            R.string.auto_adaptive_icons_label,
+            R.string.reshape_unthemed_icons_title,
+            R.string.background_lightness_label,
+            destination = GeneralAdvancedIcons,
         )
         addSection(
             HomeScreen,

@@ -54,6 +54,7 @@ import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
+import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -212,6 +213,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         showQuickstepWarningIfNecessary()
 
+        reloadIconsIfNeeded()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -485,6 +487,18 @@ class LawnchairLauncher : QuickstepLauncher() {
                 sRestartFlags = 0
                 recreate()
             }
+        }
+    }
+
+    /**
+     * Reloads app icons if there is an active icon pack & [PreferenceManager2.alwaysReloadIcons] is enabled.
+     */
+    private fun reloadIconsIfNeeded() {
+        if (
+            prefs.iconPackPackage.get().isNotBlank() &&
+            preferenceManager2.alwaysReloadIcons.firstCached()
+        ) {
+            LauncherAppState.getInstance(this).model.reloadIfActive()
         }
     }
 

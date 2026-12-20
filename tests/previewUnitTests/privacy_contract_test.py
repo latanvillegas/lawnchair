@@ -282,10 +282,14 @@ class LauncherPerformanceContract(unittest.TestCase):
         self.assertNotIn("checkpointSync()", startup)
         self.assertNotIn("wal_checkpoint", startup)
 
-    def test_no_unconditional_icon_reload_on_startup(self):
+    def test_icon_reload_requires_opt_in_and_configured_pack(self):
+        config = ET.parse(ROOT / "lawnchair/res/values/config.xml")
+        self.assertEqual("false", config.find(".//bool[@name='config_default_always_reload_icons']").text)
         launcher = read("LawnchairLauncher.kt")
-        self.assertNotIn("reloadIconsIfNeeded", launcher)
-        self.assertNotIn("preferenceManager2.alwaysReloadIcons", launcher)
+        method = launcher.split("private fun reloadIconsIfNeeded()", 1)[1].split("companion object", 1)[0]
+        self.assertIn("prefs.iconPackPackage.get().isNotBlank() &&", method)
+        self.assertIn("preferenceManager2.alwaysReloadIcons.firstCached()", method)
+        self.assertLess(method.index("iconPackPackage"), method.index("model.reloadIfActive()"))
 
     def test_no_rebinding_of_disabled_predictions_on_state_or_resume(self):
         launcher = read("LawnchairLauncher.kt")
@@ -404,7 +408,7 @@ class SettingsRemovalContract(unittest.TestCase):
         drawer = read("ui/preferences/destinations/AppDrawerPreferences.kt")
         dashboard = read("ui/preferences/destinations/PreferencesDashboard.kt")
         index = read("ui/preferences/destinations/SettingsSearchIndex.kt")
-        for label in ("advanced_icon_settings_title", "themed_icon_title", "live_information_label",
+        for label in ("themed_icon_title", "live_information_label",
                       "privacy_crash_upload", "privacy_network_title"):
             for source in (general, index):
                 self.assertNotIn("R.string." + label, source)
@@ -420,13 +424,13 @@ class SettingsRemovalContract(unittest.TestCase):
 
     def test_old_links_cannot_reopen_removed_screens(self):
         nav = read("ui/preferences/navigation/PreferenceNavigation.kt")
-        for function in ("ThemedIconsPreferences", "AdvancedIconPreferences", "About"):
+        for function in ("ThemedIconsPreferences", "About"):
             self.assertNotIn("{ " + function + "() }", nav)
         self.assertIn("{ Acknowledgements() }", nav)
 
     def test_restored_settings_cannot_reactivate_removed_functions(self):
         checks = (
-            ("preferences2/PreferenceManager2.kt", ("always_reload_icons", "all_apps_remember_position", "all_apps_show_scrollbar")),
+            ("preferences2/PreferenceManager2.kt", ("all_apps_remember_position", "all_apps_show_scrollbar")),
             ("ui/preferences/data/liveinfo/LiveInformationManager.kt", ("enabled",)),
         )
         for path, keys in checks:
@@ -441,6 +445,28 @@ class SettingsRemovalContract(unittest.TestCase):
             line = next(line for line in prefs.splitlines() if f'BoolPref("{key}",' in line)
             self.assertIn("false", line)
             self.assertTrue(line.endswith(".fixedValue()"))
+
+    def test_advanced_icons_restored_and_fully_localized(self):
+        general = read("ui/preferences/destinations/GeneralPreferences.kt")
+        index = read("ui/preferences/destinations/SettingsSearchIndex.kt")
+        nav = read("ui/preferences/navigation/PreferenceNavigation.kt")
+        self.assertIn("destination = GeneralAdvancedIcons", general)
+        self.assertIn("destination = GeneralAdvancedIcons", index)
+        self.assertIn("{ AdvancedIconPreferences() }", nav)
+        screen = read("ui/preferences/destinations/icons/AdvancedIconPreferences.kt")
+        import re
+        keys = set(re.findall(r"R\.string\.([a-z_]+)", screen))
+        self.assertEqual(10, len(keys))
+        resources = ET.parse(ROOT / "lawnchair/res/values-es/strings.xml")
+        for key in keys:
+            matches = resources.findall(f".//string[@name='{key}']")
+            self.assertEqual(1, len(matches), key)
+            self.assertTrue(matches[0].text.strip(), key)
+        prefs = read("preferences2/PreferenceManager2.kt")
+        block = prefs.split("val alwaysReloadIcons = preference(", 1)[1].split("\n    )", 1)[0]
+        self.assertIn("R.bool.config_default_always_reload_icons", block)
+        self.assertNotIn("parse = { _: Boolean -> false }", block)
+        self.assertNotIn("save = { _: Boolean -> false }", block)
 
     def test_no_live_info_and_scroll_restore_work_in_active_screens(self):
         dashboard = read("ui/preferences/destinations/PreferencesDashboard.kt")

@@ -48,6 +48,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.notificationDotsEnabled
 import app.lawnchair.ui.preferences.components.notificationServiceEnabled
 import app.lawnchair.ui.preferences.navigation.AboutLicenses
+import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
 import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import com.android.launcher3.BuildConfig
@@ -132,6 +133,10 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 endWidget = {
                     IconShapePreview(iconShape = iconShapeAdapter.state.value)
                 },
+            )
+            NavigationActionPreference(
+                label = stringResource(id = R.string.advanced_icon_settings_title),
+                destination = GeneralAdvancedIcons,
             )
         }
 

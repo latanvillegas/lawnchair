@@ -213,9 +213,7 @@ class PreferenceManager2 @Inject constructor(
 
     val alwaysReloadIcons = preference(
         key = booleanPreferencesKey(name = "always_reload_icons"),
-        defaultValue = false,
-        parse = { _: Boolean -> false },
-        save = { _: Boolean -> false },
+        defaultValue = context.resources.getBoolean(R.bool.config_default_always_reload_icons),
     )
 
     val colorStyle = preference(
