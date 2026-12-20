@@ -85,7 +85,13 @@ public class LauncherRootView extends InsettableFrameLayout {
         int width = display.getDeviceProperties().getWidthPx();
         int height = display.getDeviceProperties().getHeightPx();
 
-        Drawable wallpaper = WallpaperManager.getInstance(context).getDrawable();
+        Drawable wallpaper;
+        try {
+            wallpaper = WallpaperManager.getInstance(context).getDrawable();
+        } catch (SecurityException e) {
+            // Access may have changed since the state was sampled.
+            return;
+        }
         if (wallpaper == null) {
             return;
         }

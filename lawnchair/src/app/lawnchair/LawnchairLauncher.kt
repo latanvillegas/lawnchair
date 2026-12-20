@@ -422,9 +422,12 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private fun getActivityLaunchOptionsDefault(v: View?): ActivityOptionsWrapper {
+        if (v == null || !v.isAttachedToWindow || v.measuredWidth <= 0 || v.measuredHeight <= 0) {
+            return makeDefaultActivityOptions(SplashScreen.SPLASH_SCREEN_STYLE_ICON)
+        }
         var left = 0
         var top = 0
-        var width = v!!.measuredWidth
+        var width = v.measuredWidth
         var height = v.measuredHeight
         if (v is BubbleTextView) {
             // Launch from center of icon, not entire view

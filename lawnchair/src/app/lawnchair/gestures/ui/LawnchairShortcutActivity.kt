@@ -21,6 +21,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.os.Bundle
+import android.graphics.drawable.Icon
 import android.os.ResultReceiver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -38,13 +39,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import app.lawnchair.gestures.config.GestureHandlerConfig
 import app.lawnchair.ui.theme.EdgeToEdge
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.ui.util.addIf
 import app.lawnchair.util.ProvideLifecycleState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 class LawnchairShortcutActivity : ComponentActivity() {
+    private var savingShortcut = false
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,10 +86,17 @@ class LawnchairShortcutActivity : ComponentActivity() {
                                             putString(EXTRA_HANDLER, GestureHandlerConfig.toString(it))
                                         }
                                         resultReceiver.send(RESULT_OK, bundle)
-                                    } else {
-                                        saveChanges(context, it)
+                                        finish()
+                                    } else if (!savingShortcut) {
+                                        savingShortcut = true
+                                        lifecycleScope.launch {
+                                            try {
+                                                saveChanges(context, it)
+                                            } finally {
+                                                finish()
+                                            }
+                                        }
                                     }
-                                    finish()
                                 },
                             )
                         }
@@ -94,10 +107,18 @@ class LawnchairShortcutActivity : ComponentActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun saveChanges(context: Context, selectedHandler: GestureHandlerConfig) {
+    private suspend fun saveChanges(context: Context, selectedHandler: GestureHandlerConfig) {
         val shortcutManager =
             ContextCompat.getSystemService(applicationContext, ShortcutManager::class.java)
                 ?: return
+
+        val icon = try {
+            selectedHandler.getShortcutIcon(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            Icon.createWithResource(context, selectedHandler.iconRes)
+        }
 
         val shortcutInfo = ShortcutInfo.Builder(
             context,
@@ -105,7 +126,7 @@ class LawnchairShortcutActivity : ComponentActivity() {
         )
             .apply {
                 setShortLabel(selectedHandler.getDisplayLabel(context))
-                setIcon(selectedHandler.getIcon(context))
+                setIcon(icon)
                 setIntent(
                     Intent(context, RunHandlerActivity::class.java).apply {
                         action = START_ACTION

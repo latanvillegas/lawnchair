@@ -219,7 +219,7 @@ class PreferenceManager @Inject constructor(
     val prioritizeThemedIconSource = BoolPref("pref_prioritizeThemedIconSource", false, reloadIcons)
 
     override fun close() {
-        TODO("Not yet implemented")
+        sp.unregisterOnSharedPreferenceChangeListener(this)
     }
 
     private fun normalizeVibrationFeedbackLevel() {

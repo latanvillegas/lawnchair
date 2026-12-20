@@ -320,7 +320,7 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
     ) : StringBasedPref<FontCache.Font>(key, defaultValue, primaryListener) {
 
         override fun parse(stringValue: String): FontCache.Font = runCatching {
-            FontCache.Font.fromJsonString(context, stringValue)
+            FontCache.Font.fromJsonString(context, stringValue).takeIf { it.isAvailable } ?: defaultValue
         }.getOrDefault(defaultValue)
 
         override fun stringify(value: FontCache.Font) = value.toJsonString()

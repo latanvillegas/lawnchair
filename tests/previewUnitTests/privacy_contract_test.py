@@ -309,5 +309,98 @@ class LauncherPerformanceContract(unittest.TestCase):
         self.assertIn(".blur(originalBitmap)", blur)
 
 
+class StabilityAuditContract(unittest.TestCase):
+    def test_missing_custom_font_has_default_and_stable_name(self):
+        source = read("font/FontCache.kt")
+        ttf = source.split("class TTFFont(", 1)[1].split("class SystemFont(", 1)[0]
+        self.assertIn("FontFamily(typeface ?: Typeface.DEFAULT)", ttf)
+        self.assertNotIn("typeface!!", ttf)
+        self.assertIn("obj.put(KEY_FONT_NAME, actualName)", ttf)
+        self.assertIn("takeIf { it.isAvailable } ?: defaultValue", read("preferences/BasePreferenceManager.kt"))
+
+    def test_font_import_validates_and_cleans_up_off_main(self):
+        source = read("font/FontCache.kt")
+        method = source.split("fun addCustomFont(", 1)[1].split("override fun close()", 1)[0]
+        self.assertIn('File.createTempFile("font-", ".tmp", cacheDir)', method)
+        self.assertIn("TTFFont.createTypeface(temp)", method)
+        self.assertIn("if (!temp.renameTo(file))", method)
+        self.assertIn("finally {", method)
+        self.assertIn("tmpFile?.delete()", method)
+        self.assertIn("catch (e: Exception)", method)
+        screen = read("ui/preferences/destinations/FontSelectionPreference.kt")
+        self.assertIn("withContext(Dispatchers.IO) { fontCache.addCustomFont(uri) }", screen)
+
+    def test_font_cache_bounded_without_cancelling_inflight_requests(self):
+        cache = read("font/FontCache.kt")
+        self.assertIn("MAX_CACHED_FONTS = 128", cache)
+        self.assertIn("LinkedHashMap<Font, Deferred<LoadedFont?>>(16, 0.75f, true)", cache)
+        self.assertIn("while (deferredFonts.size > MAX_CACHED_FONTS", cache)
+        self.assertIn("if (iterator.next().value.isCompleted) iterator.remove()", cache)
+        self.assertIn("deferred.invokeOnCompletion", cache)
+        self.assertIn(".flowOn(Dispatchers.IO)", cache)
+        self.assertIn("suspendCancellableCoroutine", cache)
+        self.assertNotIn("family.variants.forEach { fontCache.preloadFont", read("ui/preferences/destinations/FontSelectionPreference.kt"))
+
+    def test_singletons_close_safely(self):
+        for path, cleanup in (
+            ("font/FontCache.kt", "scope.cancel()"),
+            ("font/FontManager.kt", "variableFonts.clear()"),
+            ("font/googlefonts/GoogleFontsListing.kt", "scope.cancel()"),
+            ("preferences/PreferenceManager.kt", "sp.unregisterOnSharedPreferenceChangeListener(this)"),
+        ):
+            method = read(path).split("override fun close()", 1)[1].split("\n    }", 1)[0]
+            self.assertNotIn("TODO(", method, path)
+            self.assertIn(cleanup, method, path)
+        self.assertIn("deferredFonts.clear()", read("font/FontCache.kt"))
+
+    def test_icon_count_is_collected_without_blocking_composition(self):
+        settings = read("ui/preferences/destinations/HomeScreenPreferences.kt")
+        self.assertIn("overrideRepo.observeCount() }.collectAsStateWithLifecycle(initialValue = 0)", settings)
+        self.assertNotIn("collectAsStateBlocking()", settings)
+
+    def test_launch_animation_has_safe_fallback(self):
+        launcher = read("LawnchairLauncher.kt")
+        method = launcher.split("private fun getActivityLaunchOptionsDefault(", 1)[1].split("override fun onResume()", 1)[0]
+        self.assertIn("v == null || !v.isAttachedToWindow", method)
+        self.assertIn("return makeDefaultActivityOptions(", method)
+        self.assertNotIn("v!!", method)
+        self.assertIn("makeClipRevealAnimation(", method)
+
+    def test_wallpaper_permission_and_revocation_fallback(self):
+        access = read("util/FileAccessManager.kt").split("private fun getCurrentWallpaperAccessState()", 1)[1].split("private fun getCurrentVisualMediaState()", 1)[0]
+        self.assertIn("Environment.isExternalStorageManager()", access)
+        self.assertIn("Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU", access)
+        self.assertNotIn("READ_MEDIA_IMAGES", access)
+        root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
+        blur = root.split("private void setUpBlur(", 1)[1].split("private void handleSystemWindowInsets", 1)[0]
+        self.assertIn("catch (SecurityException e)", blur)
+        self.assertIn("if (wallpaper == null)", blur)
+
+    def test_shortcut_icon_resolution_is_suspendable(self):
+        config = read("gestures/config/GestureHandlerConfig.kt")
+        self.assertIn("override suspend fun getShortcutIcon", config)
+        self.assertIn("withContext(MODEL_EXECUTOR.asCoroutineDispatcher())", config)
+        ui = read("gestures/ui/LawnchairShortcutActivity.kt")
+        self.assertIn("lifecycleScope.launch", ui)
+        self.assertIn("private suspend fun saveChanges", ui)
+        self.assertIn("selectedHandler.getShortcutIcon(context)", ui)
+        self.assertNotIn("selectedHandler.getIcon(context)", ui)
+        self.assertIn("catch (e: CancellationException)", ui)
+
+    def test_okhttp_initializes_without_reenabling_startup(self):
+        source = read("LawnchairApp.kt")
+        self.assertIn("OkHttp.initialize(applicationContext)", source)
+        manifest = (ROOT / "AndroidManifest-common.xml").read_text()
+        self.assertIn('android:name="androidx.startup.InitializationProvider"', manifest)
+        self.assertIn('tools:node="remove"', manifest)
+
+    def test_flow_skips_duplicate_initial_and_preserves_new_values(self):
+        flow = read("util/FlowUtils.kt").split("fun <T> Flow<T>.subscribeBlocking(", 1)[1].split("fun <T> Flow<T>.observeOnce(", 1)[0]
+        self.assertIn("var previous = firstBlocking()", flow)
+        self.assertIn("if (it != previous)", flow)
+        self.assertLess(flow.index(".distinctUntilChanged()"), flow.index(".onEach"))
+        self.assertNotIn(".drop(1)", flow)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

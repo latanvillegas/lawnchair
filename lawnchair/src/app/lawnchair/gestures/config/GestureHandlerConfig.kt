@@ -29,6 +29,7 @@ import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -40,6 +41,7 @@ sealed class GestureHandlerConfig {
     open val iconRes: Int = R.drawable.ic_launcher_home
 
     abstract fun getIcon(context: Context): Icon
+    open suspend fun getShortcutIcon(context: Context): Icon = getIcon(context)
     abstract fun getLabel(context: Context): String
     abstract fun createHandler(context: Context): GestureHandler
 
@@ -132,7 +134,10 @@ sealed class GestureHandlerConfig {
     @Serializable
     @SerialName("openApp")
     data class OpenApp(val appName: String, val target: OpenAppTarget) : GestureHandlerConfig() {
-        override fun getIcon(context: Context): Icon {
+        // Preserve the existing synchronous API for callers outside the shortcut UI.
+        override fun getIcon(context: Context): Icon = runBlocking { getShortcutIcon(context) }
+
+        override suspend fun getShortcutIcon(context: Context): Icon {
             when (target) {
                 is OpenAppTarget.Shortcut -> {
                     // fallback
@@ -153,11 +158,11 @@ sealed class GestureHandlerConfig {
 
                     val launcherApps = context.getSystemService(LauncherApps::class.java)
 
-                    return runBlocking(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+                    return withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
                         val activityInfo = launcherApps.resolveActivity(
                             AppInfo.makeLaunchIntent(componentName),
                             target.key.user,
-                        ) ?: return@runBlocking fallback
+                        ) ?: return@withContext fallback
 
                         val appInfo = AppInfo(
                             context,

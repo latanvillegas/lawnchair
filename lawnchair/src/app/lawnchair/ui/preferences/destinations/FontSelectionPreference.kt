@@ -30,12 +30,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +59,9 @@ import app.lawnchair.ui.preferences.components.layout.preferenceGroupItems
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class ContentType {
     ADD_BUTTON,
@@ -110,13 +113,17 @@ fun FontSelection(
         }
     }
 
+    val importScope = rememberCoroutineScope()
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = it.data?.data ?: return@rememberLauncherForActivityResult
-        try {
-            FontCache.INSTANCE.get(context).addCustomFont(uri)
-        } catch (e: FontCache.AddFontException) {
-            Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show()
+        val fontCache = FontCache.INSTANCE.get(context)
+        importScope.launch {
+            try {
+                withContext(Dispatchers.IO) { fontCache.addCustomFont(uri) }
+            } catch (e: FontCache.AddFontException) {
+                Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -291,13 +298,6 @@ private fun VariantDropdown(
     ) {
         val selectedFont = adapter.state.value
         var showVariants by remember { mutableStateOf(false) }
-
-        val context = LocalContext.current
-        DisposableEffect(family) {
-            val fontCache = FontCache.INSTANCE.get(context)
-            family.variants.forEach { fontCache.preloadFont(it.value) }
-            onDispose { }
-        }
 
         TextButton(
             onClick = { showVariants = true },

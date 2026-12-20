@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.Keep
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font as ComposeFont
@@ -44,14 +45,18 @@ import com.android.launcher3.util.SafeCloseable
 import java.io.File
 import javax.inject.Inject
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -62,7 +67,9 @@ class FontCache @Inject constructor(
 
     private val scope = MainScope() + CoroutineName("FontCache")
 
-    private val deferredFonts = mutableMapOf<Font, Deferred<LoadedFont?>>()
+    private val deferredFonts = LinkedHashMap<Font, Deferred<LoadedFont?>>(16, 0.75f, true)
+    private val fontCacheLock = Any()
+    private val fontImportLock = Any()
 
     private val cacheDir = context.cacheDir.apply { mkdirs() }
     private val customFontsDir = TTFFont.getFontsDir(context)
@@ -74,7 +81,7 @@ class FontCache @Inject constructor(
                 .filter { it.isAvailable }
                 .map { Family(it) }
                 .toList()
-        }
+        }.flowOn(Dispatchers.IO)
 
     val uiRegular = ResourceFont(
         context,
@@ -143,46 +150,82 @@ class FontCache @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getLoadedFont(font: Font): LoadedFont? {
-        val deferredFont = deferredFonts[font] ?: return null
-        if (!deferredFont.isCompleted) return null
+        val deferredFont = synchronized(fontCacheLock) { deferredFonts[font] } ?: return null
+        if (!deferredFont.isCompleted || deferredFont.isCancelled) return null
         return deferredFont.getCompleted()
     }
 
-    private fun loadFontAsync(font: Font): Deferred<LoadedFont?> {
-        return deferredFonts.getOrPut(font) {
-            scope.async {
+    private fun loadFontAsync(font: Font): Deferred<LoadedFont?> = synchronized(fontCacheLock) {
+        deferredFonts[font]?.let { return@synchronized it }
+        val deferred = scope.async {
+            try {
                 font.load()?.let { LoadedFont(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("FontCache", "Unable to load font", e)
+                null
             }
+        }
+        deferredFonts[font] = deferred
+        deferred.invokeOnCompletion { failure ->
+            synchronized(fontCacheLock) {
+                if (failure != null && deferredFonts[font] === deferred) {
+                    deferredFonts.remove(font)
+                }
+                trimCompletedFonts()
+            }
+        }
+        trimCompletedFonts()
+        deferred
+    }
+
+    // Do not evict active requests: callers may still be awaiting the same deferred.
+    private fun trimCompletedFonts() {
+        val iterator = deferredFonts.entries.iterator()
+        while (deferredFonts.size > MAX_CACHED_FONTS && iterator.hasNext()) {
+            if (iterator.next().value.isCompleted) iterator.remove()
         }
     }
 
+    /** Blocking file operation: callers should execute on Dispatchers.IO. */
     fun addCustomFont(uri: Uri) {
-        val name = context.contentResolver.getDisplayName(uri) ?: throw AddFontException("Couldn't get file name")
-        val file = TTFFont.getFile(context, name)
-        val tmpFile = File(cacheDir.apply { mkdirs() }, file.name)
+        var tmpFile: File? = null
+        try {
+            val name = context.contentResolver.getDisplayName(uri) ?: throw AddFontException("Couldn't get file name")
+            val file = TTFFont.getFile(context, name)
+            if (file.exists()) return
 
-        if (file.exists()) return
+            val temp = File.createTempFile("font-", ".tmp", cacheDir)
+            tmpFile = temp
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw AddFontException("Couldn't open file")
 
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            tmpFile.outputStream().use { output ->
-                input.copyTo(output)
+            val typeface = TTFFont.createTypeface(temp)
+            if (typeface == null || typeface === Typeface.DEFAULT) {
+                throw AddFontException("Not a valid font file")
             }
-        } ?: throw AddFontException("Couldn't open file")
 
-        if (Typeface.createFromFile(tmpFile) === Typeface.DEFAULT) {
-            tmpFile.delete()
-            throw AddFontException("Not a valid font file")
+            synchronized(fontImportLock) {
+                if (file.exists()) return
+                if (!temp.renameTo(file)) throw AddFontException("Couldn't save font file")
+            }
+            synchronized(fontCacheLock) {
+                deferredFonts.remove(TTFFont(context, file))
+            }
+        } catch (e: AddFontException) {
+            throw e
+        } catch (e: Exception) {
+            throw AddFontException("Couldn't import font", e)
+        } finally {
+            tmpFile?.delete()
         }
-
-        tmpFile.setLastModified(System.currentTimeMillis())
-        tmpFile.renameTo(file)
-
-        @Suppress("DeferredResultUnused")
-        deferredFonts.remove(TTFFont(context, file))
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        scope.cancel()
+        synchronized(fontCacheLock) { deferredFonts.clear() }
     }
 
     class Family(val displayName: String, val variants: Map<String, Font>) {
@@ -288,13 +331,13 @@ class FontCache @Inject constructor(
             actualName
         }
 
-        override val composeFontFamily = FontFamily(typeface!!)
+        override val composeFontFamily = FontFamily(typeface ?: Typeface.DEFAULT)
 
         fun delete() = file.delete()
 
         override fun saveToJson(obj: JSONObject) {
             super.saveToJson(obj)
-            obj.put(KEY_FONT_NAME, fullDisplayName)
+            obj.put(KEY_FONT_NAME, actualName)
         }
 
         override fun equals(other: Any?): Boolean {
@@ -533,17 +576,17 @@ class FontCache @Inject constructor(
                 R.array.com_google_android_gms_fonts_certs,
             )
 
-            return suspendCoroutine {
+            return suspendCancellableCoroutine {
                 FontsContractCompat.requestFont(
                     context,
                     request,
                     object : FontsContractCompat.FontRequestCallback() {
                         override fun onTypefaceRetrieved(typeface: Typeface) {
-                            it.resume(typeface)
+                            if (it.isActive) it.resume(typeface)
                         }
 
                         override fun onTypefaceRequestFailed(reason: Int) {
-                            it.resume(null)
+                            if (it.isActive) it.resume(null)
                         }
                     },
                     uiHelperHandler,
@@ -623,6 +666,7 @@ class FontCache @Inject constructor(
         @JvmField
         val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getFontCache)
 
+        private const val MAX_CACHED_FONTS = 128
         private const val KEY_CLASS_NAME = "className"
         private const val KEY_FAMILY_NAME = "family"
         private const val KEY_STYLE = "style"
@@ -650,5 +694,5 @@ class FontCache @Inject constructor(
         )
     }
 
-    class AddFontException(message: String) : Exception(message)
+    class AddFontException(message: String, cause: Throwable? = null) : Exception(message, cause)
 }
