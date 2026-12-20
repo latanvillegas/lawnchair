@@ -48,8 +48,8 @@ jobs:
           done
 
           expected="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
-          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::FAIL-CLOSED: RELEASE_CERT_SHA256 is not a valid 64-hex SHA-256 digest"
+          if [[ "$expected" != "988e8b1b5f32ad882df99c11a8ee43ac0763e807ce6e3602bcd2d5377299186d" ]]; then
+            echo "::error::FAIL-CLOSED: RELEASE_CERT_SHA256 does not match the pinned production certificate"
             exit 1
           fi
 
@@ -168,8 +168,11 @@ jobs:
 
           "$tools/zipalign" -c -P 16 -v 4 "$apk"
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -E "^package: name='[^']+' versionCode='[0-9]+' versionName='[^']+'" "$RUNNER_TEMP/badging.txt"
-          ! grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"
+          grep -E "^package: name='app\.lawnchair' versionCode='1600020100' versionName='16\.Stable'([[:space:]]|$)" "$RUNNER_TEMP/badging.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::FAIL-CLOSED: Stable APK must not be debuggable"
+            exit 1
+          fi
 
           pkg_line="$(grep -E "^package: " "$RUNNER_TEMP/badging.txt" | head -n1)"
 
@@ -196,6 +199,7 @@ jobs:
                   assert load_count, name
                   count += 1
                   print("ELF 16 KiB PASS:", name)
+          assert count > 0, "No 64-bit native libraries verified"
           print(f"ELF 16 KiB verified libraries: {count}")
           PY
 

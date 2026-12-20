@@ -126,6 +126,7 @@ allprojects {
 }
 
 final def lawnchairPreview = providers.gradleProperty("lawnchairPreview").map { it == "true" }.getOrElse(false)
+final def lawnchairRelease = providers.gradleProperty("lawnchairRelease").map { it.toBoolean() }.getOrElse(false)
 
 final def buildCommit = providers.exec {
     commandLine('git', 'rev-parse', '--short=7', 'HEAD')
@@ -134,15 +135,20 @@ final def buildCommit = providers.exec {
 final def ciBuild = System.getenv("CI") == "true"
 final def ciRef = System.getenv("GITHUB_REF") ?: ""
 final def ciRunNumber = System.getenv("GITHUB_RUN_NUMBER") ?: ""
-final def isReleaseBuild = ciBuild
+final def requireReleaseSigning = lawnchairRelease || (ciBuild && ciRef == "refs/heads/mainlatan")
+if (lawnchairPreview && requireReleaseSigning) {
+    throw new GradleException("FAIL-CLOSED: Preview and production Release modes are mutually exclusive.")
+}
+final def isReleaseBuild = requireReleaseSigning || (ciBuild
         && (ciRef.endsWith("-alpha")
         || ciRef.endsWith("-beta")
         || ciRef.endsWith("-rc")
-        || ciRef.endsWith("-stable"))
+        || ciRef.endsWith("-stable")))
 final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildCommit})"
 
 final def version = "16"
-final def releaseName = "Beta 1"
+// The fork has its own stable channel; retain upstream beta naming elsewhere.
+final def releaseName = requireReleaseSigning ? "Stable" : "Beta 1"
 final def versionDisplayName = "${version}.${isReleaseBuild ? releaseName : devReleaseName}"
 final def majorVersion = versionDisplayName.split("\\.")[0]
 
@@ -207,8 +213,6 @@ android {
         ].collect { proj.file(it) }
     }.flatten().findAll { it.exists() }.toArray()
 
-    def requireReleaseSigning = (project.findProperty("lawnchairRelease")?.toString()?.toBoolean() ?: false) ||
-            (System.getenv("CI") == "true" && System.getenv("GITHUB_REF") == "refs/heads/mainlatan")
     def releaseSigning
     if (lawnchairPreview) {
         // Preview is signed only after assembly, using a fresh key on the signing runner.
@@ -233,6 +237,7 @@ android {
             keyAlias keystoreProperties['keyAlias']
             keyPassword keystoreProperties['keyPassword']
             storeFile storeFileObj
+            storeType 'PKCS12'
             storePassword keystoreProperties['storePassword']
         }
     } else {
@@ -567,9 +572,9 @@ licensee {
     androidAssetReportPath = 'licenses.json'
 }
 
-// The focused Preview tests exercise the exact platform-independent production source.
+// Both Preview and production Release exercise the exact platform-independent source.
 // They must not depend on AGP registering a release-variant unit test component.
-if (lawnchairPreview) {
+if (lawnchairPreview || requireReleaseSigning) {
     def compiler = configurations.create("previewKotlinCompiler") {
         canBeConsumed = false
         canBeResolved = true

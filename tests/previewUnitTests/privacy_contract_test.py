@@ -478,5 +478,36 @@ class SettingsRemovalContract(unittest.TestCase):
         self.assertNotIn("getThemedIconPacksInstalled", launcher)
 
 
+class StableReleaseContractTest(unittest.TestCase):
+    def test_release_registers_the_same_focused_jvm_suite(self):
+        gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
+        self.assertIn('if (lawnchairPreview || requireReleaseSigning) {\n    def compiler', gradle)
+        self.assertEqual(1, gradle.count('tasks.register("previewIconAppearanceTest", JavaExec)'))
+        workflow = (ROOT / ".github/workflows/mainlatan-release.yml").read_text(encoding="utf-8")
+        self.assertIn("-PlawnchairRelease=true :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease", workflow)
+        self.assertIn("grep -Fx 'OK (11 tests)'", workflow)
+
+    def test_preview_and_release_are_mutually_exclusive(self):
+        gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
+        self.assertIn('lawnchairRelease || (ciBuild && ciRef == "refs/heads/mainlatan")', gradle)
+        guard = gradle.index("if (lawnchairPreview && requireReleaseSigning)")
+        self.assertLess(guard, gradle.index("android {", guard))
+        self.assertIn("throw new GradleException", gradle[guard:gradle.index("final def isReleaseBuild")])
+        self.assertIn("else if (requireReleaseSigning)", gradle)
+        self.assertIn("storeType 'PKCS12'", gradle)
+
+    def test_stable_metadata_and_certificate_are_pinned(self):
+        gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
+        self.assertIn('final def isReleaseBuild = requireReleaseSigning ||', gradle)
+        self.assertIn('final def releaseName = requireReleaseSigning ? "Stable" : "Beta 1"', gradle)
+        self.assertIn("versionCode 16_00_02_01_00", gradle)
+        self.assertIn("applicationId(lawnchairPreview ? 'app.lawnchair.preview' : 'app.lawnchair')", gradle)
+        workflow = (ROOT / ".github/workflows/mainlatan-release.yml").read_text(encoding="utf-8")
+        self.assertIn(r"^package: name='app\.lawnchair' versionCode='1600020100' versionName='16\.Stable'([[:space:]]|$)", workflow)
+        self.assertIn("988e8b1b5f32ad882df99c11a8ee43ac0763e807ce6e3602bcd2d5377299186d", workflow)
+        self.assertIn('test "$expected" = "$actual"', workflow)
+        self.assertIn("assert count > 0", workflow)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
