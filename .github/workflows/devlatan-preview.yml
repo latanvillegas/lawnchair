@@ -78,8 +78,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'OK (6 tests)' "$RUNNER_TEMP/preview-gradle.log"
-          echo "JVM tests: 6 passed, 0 failures (JUnitCore)"
+          grep -Fx 'OK (7 tests)' "$RUNNER_TEMP/preview-gradle.log"
+          echo "JVM tests: 7 passed, 0 failures (JUnitCore)"
           mapfile -t apks < <(find build/outputs/apk/lawnWithQuickstepGithub/release -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           mkdir -p "$RUNNER_TEMP/preview-input"

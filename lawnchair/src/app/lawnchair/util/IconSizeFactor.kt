@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 /** Shared limits for icon-size preferences, including imported or restored values. */
 object IconSizeFactor {
-    val range = 0.5f..2f
+    val range = 0.5f..2.6f
 
     @JvmStatic
     fun normalize(factor: Float): Float = if (factor.isFinite()) {

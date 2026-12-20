@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_hint">Buscar ajustes</string>
+    <string name="settings_search_clear">Borrar búsqueda</string>
+    <string name="settings_search_empty">No se encontraron ajustes</string>
+    <string name="icon_size_grid_limit">El tamaño máximo depende de la cuadrícula. Reduce las columnas o filas para tener iconos más grandes.</string>
+</resources>

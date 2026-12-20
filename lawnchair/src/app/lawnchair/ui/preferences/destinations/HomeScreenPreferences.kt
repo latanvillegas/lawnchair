@@ -229,7 +229,10 @@ fun HomeScreenPreferences(
             }
         }
         val homeScreenLabelsAdapter = prefs2.showIconLabelsOnHomeScreen.getAdapter()
-        PreferenceGroup(heading = stringResource(id = R.string.icons)) {
+        PreferenceGroup(
+            heading = stringResource(id = R.string.icons),
+            description = stringResource(R.string.icon_size_grid_limit),
+        ) {
             SliderPreference(
                 label = stringResource(id = R.string.icon_sizes),
                 adapter = prefs2.homeIconSizeFactor.getAdapter(),

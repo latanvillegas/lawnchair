@@ -18,12 +18,13 @@ class IconSizeFactorTest {
         assertThat(IconSizeFactor.scale(64, 1f)).isEqualTo(64)
         assertThat(IconSizeFactor.scale(64, 1.5f)).isEqualTo(96)
         assertThat(IconSizeFactor.scale(64, 2f)).isEqualTo(128)
+        assertThat(IconSizeFactor.scale(64, 2.6f)).isEqualTo(166)
     }
 
     @Test
     fun clampsRestoredInvalidValues() {
         assertThat(IconSizeFactor.normalize(0f)).isEqualTo(0.5f)
-        assertThat(IconSizeFactor.normalize(3f)).isEqualTo(2f)
+        assertThat(IconSizeFactor.normalize(3f)).isEqualTo(2.6f)
         assertThat(IconSizeFactor.normalize(Float.NaN)).isEqualTo(1f)
         assertThat(IconSizeFactor.normalize(Float.POSITIVE_INFINITY)).isEqualTo(1f)
     }
@@ -45,6 +46,16 @@ class IconSizeFactorTest {
         assertThat(fitted.margin).isEqualTo(40)
         assertThat(IconSizeFactor.fitDrawerInsets(1200, 6, 120, 20, 40, 40))
             .isEqualTo(IconSizeFactor.DrawerInsets(20, 40, 40))
+    }
+
+    @Test
+    fun tabletCanFit260PercentWithoutOverlap() {
+        val desired = IconSizeFactor.scale(80, 2.6f)
+        val fitted = IconSizeFactor.fitDrawerInsets(1600, 6, desired, 200, 80, 80)
+        val column = (1600 - 2 * fitted.margin - fitted.left - fitted.right) / 6
+        assertThat(desired).isEqualTo(208)
+        assertThat(column).isAtLeast(desired)
+        assertThat(IconSizeFactor.fitWorkspaceIcon(desired, 240, 260, 30)).isEqualTo(desired)
     }
 
     @Test
