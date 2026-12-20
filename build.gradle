@@ -239,6 +239,8 @@ android {
             storeFile storeFileObj
             storeType 'PKCS12'
             storePassword keystoreProperties['storePassword']
+            enableV2Signing = true
+            enableV3Signing = true
         }
     } else {
         try {

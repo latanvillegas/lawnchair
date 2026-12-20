@@ -496,6 +496,15 @@ class StableReleaseContractTest(unittest.TestCase):
         self.assertIn("else if (requireReleaseSigning)", gradle)
         self.assertIn("storeType 'PKCS12'", gradle)
 
+    def test_production_signing_requires_both_apk_signature_schemes(self):
+        gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
+        production = gradle.split("} else if (requireReleaseSigning) {", 1)[1].split("    } else {", 1)[0]
+        self.assertIn("enableV2Signing = true", production)
+        self.assertIn("enableV3Signing = true", production)
+        workflow = (ROOT / ".github/workflows/mainlatan-release.yml").read_text(encoding="utf-8")
+        for scheme in ("v2", "v3"):
+            self.assertIn(f"grep -Fx 'Verified using {scheme} scheme (APK Signature Scheme {scheme}): true'", workflow)
+
     def test_stable_metadata_and_certificate_are_pinned(self):
         gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
         self.assertIn('final def isReleaseBuild = requireReleaseSigning ||', gradle)
