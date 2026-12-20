@@ -295,9 +295,6 @@ android {
     }
 
     sourceSets {
-        test {
-            java.srcDirs = ['tests/previewUnitTests/src']
-        }
         main {
             res.srcDirs = ['res']
 
@@ -388,7 +385,6 @@ composeCompiler {
 addFrameworkJar('framework-16.jar')
 
 dependencies {
-    testImplementation libs.junit
     implementation projects.iconloaderlib
     implementation projects.searchuilib
     implementation projects.animationlib
@@ -549,4 +545,55 @@ licensee {
 
     bundleAndroidAsset = true
     androidAssetReportPath = 'licenses.json'
+}
+
+// The focused Preview tests exercise the exact platform-independent production source.
+// They must not depend on AGP registering a release-variant unit test component.
+if (lawnchairPreview) {
+    def compiler = configurations.create("previewKotlinCompiler") {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    def runtime = configurations.create("previewJvmTestRuntime") {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    dependencies {
+        add(compiler.name, "org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlin.get()}")
+        add(runtime.name, "org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")
+        add(runtime.name, libs.junit)
+    }
+    def productionSource = file("lawnchair/src/app/lawnchair/icons/IconAppearanceMath.kt")
+    def testSource = file("tests/previewUnitTests/src/app/lawnchair/icons/IconAppearanceMathTest.java")
+    def kotlinOutput = layout.buildDirectory.dir("preview-jvm-tests/kotlin")
+    def javaOutput = layout.buildDirectory.dir("preview-jvm-tests/java")
+    def compileAppearance = tasks.register("compilePreviewAppearanceKotlin", JavaExec) {
+        inputs.file(productionSource)
+        inputs.files(runtime)
+        outputs.dir(kotlinOutput)
+        classpath = compiler
+        mainClass.set("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
+        doFirst {
+            delete(kotlinOutput.get().asFile)
+            args("-no-stdlib", "-no-reflect", "-jvm-target", "21",
+                    "-classpath", runtime.asPath,
+                    "-d", kotlinOutput.get().asFile.absolutePath,
+                    productionSource.absolutePath)
+        }
+    }
+    def compileTests = tasks.register("compilePreviewAppearanceTests", JavaCompile) {
+        dependsOn(compileAppearance)
+        source(testSource)
+        classpath = files(kotlinOutput) + runtime
+        destinationDirectory.set(javaOutput)
+        options.release.set(21)
+    }
+    tasks.register("previewIconAppearanceTest", JavaExec) {
+        group = "verification"
+        description = "Runs the four production appearance math regression tests on the host JVM"
+        dependsOn(compileTests)
+        classpath = files(kotlinOutput, javaOutput) + runtime
+        mainClass.set("org.junit.runner.JUnitCore")
+        args("app.lawnchair.icons.IconAppearanceMathTest")
+    }
 }
