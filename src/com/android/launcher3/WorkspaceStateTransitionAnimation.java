@@ -221,7 +221,7 @@ public class WorkspaceStateTransitionAnimation {
         LauncherRootView root = mLauncher.getRootView();
         if (root.hasWorkspaceBackground()) {
             setter.setFloat(root.getWorkspaceBackgroundProgress(), AnimatedFloat.VALUE,
-                    LauncherRootView.workspaceBackgroundProgressForState(state),
+                    root.getWorkspaceBackgroundProgressForState(state),
                     config.getInterpolator(ANIM_SCRIM_FADE, LINEAR));
         }
     }

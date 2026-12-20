@@ -12,6 +12,21 @@ public class WorkspaceBackgroundMathTest {
         assertEquals(0xff000000, WorkspaceBackgroundMath.withOpacity(0xff000000, 1f));
         assertEquals(0, WorkspaceBackgroundMath.withOpacity(0xff000000, 0f));
         assertEquals(0x80123456, WorkspaceBackgroundMath.withOpacity(0xff123456, 0.5f));
+        // Same endpoints mean open, close, and cancelled drawer gestures cannot reveal wallpaper.
+        float home = WorkspaceBackgroundMath.transitionProgressForState(0xff000000, true, false);
+        float drawer = WorkspaceBackgroundMath.transitionProgressForState(0xff000000, false, true);
+        assertEquals(1f, home, 0f);
+        assertEquals(1f, drawer, 0f);
+        for (int frame = 0; frame <= 100; frame++) {
+            float progress = home + (drawer - home) * frame / 100f;
+            assertEquals(0xff000000, WorkspaceBackgroundMath.withOpacity(0xff000000, progress));
+        }
+        // Recents and other states continue using the original fade.
+        assertEquals(0f, WorkspaceBackgroundMath.transitionProgressForState(0xff000000, false, false), 0f);
+        // Explicit translucent, transparent and non-black backgrounds keep their original behavior.
+        assertEquals(0f, WorkspaceBackgroundMath.transitionProgressForState(0x80000000, false, true), 0f);
+        assertEquals(0f, WorkspaceBackgroundMath.transitionProgressForState(0x00000000, false, true), 0f);
+        assertEquals(0f, WorkspaceBackgroundMath.transitionProgressForState(0xff123456, false, true), 0f);
     }
 
     @Test

@@ -34,7 +34,6 @@ import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
 import app.lawnchair.allapps.views.SearchContainerView
 import app.lawnchair.compat.LawnchairQuickstepCompat
-import app.lawnchair.data.AppDatabase
 import app.lawnchair.data.wallpaper.service.WallpaperService
 import app.lawnchair.gestures.GestureController
 import app.lawnchair.gestures.VerticalSwipeTouchController
@@ -57,16 +56,11 @@ import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.LauncherAppState
-import com.android.launcher3.LauncherRootView
-import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION
-import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION
-import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_WIDGETS_PREDICTION
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.ItemInfo
-import com.android.launcher3.model.data.PredictedContainerInfo
 import com.android.launcher3.popup.SystemShortcut
 import com.android.launcher3.shortcuts.DeepShortcutView
 import com.android.launcher3.statemanager.StateManager
@@ -247,8 +241,6 @@ class LawnchairLauncher : QuickstepLauncher() {
         showQuickstepWarningIfNecessary()
 
         reloadIconsIfNeeded()
-
-        AppDatabase.INSTANCE.get(this).checkpointSync()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -465,7 +457,6 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         super.onResume()
         restartIfPending()
-        refreshPredictionContainersFromModel()
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -493,11 +484,10 @@ class LawnchairLauncher : QuickstepLauncher() {
         rootView?.let { root ->
             if (root.hasWorkspaceBackground()) {
                 root.workspaceBackgroundProgress.updateValue(
-                    LauncherRootView.workspaceBackgroundProgressForState(state),
+                    root.getWorkspaceBackgroundProgressForState(state),
                 )
             }
         }
-        refreshPredictionContainersFromModel()
     }
 
     override fun onDestroy() {
@@ -524,30 +514,12 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
-    private fun refreshPredictionContainersFromModel() {
-        LauncherAppState.getInstance(this).model.loadAsync { dataModel ->
-            if (dataModel == null || isDestroyed) return@loadAsync
-
-            val predictedContainers = synchronized(dataModel) {
-                listOf(
-                    dataModel.itemsIdMap[CONTAINER_ALL_APPS_PREDICTION] as? PredictedContainerInfo,
-                    dataModel.itemsIdMap[CONTAINER_HOTSEAT_PREDICTION] as? PredictedContainerInfo,
-                    dataModel.itemsIdMap[CONTAINER_WIDGETS_PREDICTION] as? PredictedContainerInfo,
-                ).filterNotNull()
-            }
-
-            Executors.MAIN_EXECUTOR.execute {
-                if (isDestroyed) return@execute
-                predictedContainers.forEach(::bindPredictedContainerInfo)
-            }
-        }
-    }
-
     /**
      * Reloads app icons if there is an active icon pack & [PreferenceManager2.alwaysReloadIcons] is enabled.
      */
     private fun reloadIconsIfNeeded() {
         if (
+            prefs.iconPackPackage.get().isNotBlank() &&
             preferenceManager2.alwaysReloadIcons.firstCached()
         ) {
             LauncherAppState.getInstance(this).model.reloadIfActive()

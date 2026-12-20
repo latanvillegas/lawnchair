@@ -11,6 +11,12 @@ public final class WorkspaceBackgroundMath {
         return (color & 0x00ffffff) | (alpha << 24);
     }
 
+    /** Keep the opaque AMOLED canvas behind All Apps; other backgrounds retain their fade. */
+    public static float transitionProgressForState(int color, boolean homeState,
+            boolean allAppsState) {
+        return homeState || (allAppsState && color == 0xff000000) ? 1f : 0f;
+    }
+
     /** Contrast against the representative wallpaper color, not individual wallpaper pixels. */
     public static boolean prefersDarkText(int overlay, int wallpaper, boolean originalDarkText) {
         int alpha = overlay >>> 24;

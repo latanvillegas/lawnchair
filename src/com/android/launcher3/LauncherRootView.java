@@ -31,6 +31,7 @@ import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.WorkspaceBackground;
+import app.lawnchair.theme.color.WorkspaceBackgroundMath;
 import app.lawnchair.util.FileAccessManager;
 import app.lawnchair.util.FileAccessState;
 
@@ -84,7 +85,7 @@ public class LauncherRootView extends InsettableFrameLayout {
         int width = display.getDeviceProperties().getWidthPx();
         int height = display.getDeviceProperties().getHeightPx();
 
-        var wallpaper = getScaledWallpaperDrawable(width, height);
+        Drawable wallpaper = WallpaperManager.getInstance(context).getDrawable();
         if (wallpaper == null) {
             return;
         }
@@ -108,24 +109,6 @@ public class LauncherRootView extends InsettableFrameLayout {
                 .blur(originalBitmap);
 
         setBackground(new BitmapDrawable(getContext().getResources(), blurredBitmap));
-    }
-
-    private Drawable getScaledWallpaperDrawable(int width, int height) {
-        WallpaperManager wallpaperManager = WallpaperManager.getInstance(getContext());
-        Drawable wallpaperDrawable = wallpaperManager.getDrawable();
-
-        if (wallpaperDrawable != null) {
-            Bitmap originalBitmap = Bitmap.createBitmap(
-                    width, height, Bitmap.Config.ARGB_8888
-            );
-            Canvas canvas = new Canvas(originalBitmap);
-
-            wallpaperDrawable.setBounds(0, 0, width, height);
-            wallpaperDrawable.draw(canvas);
-
-            return new BitmapDrawable(getContext().getResources(), originalBitmap);
-        }
-        return null;
     }
 
     private void handleSystemWindowInsets(Rect insets) {
@@ -210,6 +193,13 @@ public class LauncherRootView extends InsettableFrameLayout {
         return state == LauncherState.NORMAL || state == LauncherState.SPRING_LOADED
                 || state == LauncherState.EDIT_MODE || state == LauncherState.HINT_STATE
                 || state == LauncherState.HINT_STATE_TWO_BUTTON ? 1f : 0f;
+    }
+
+    /** Resolve the target for this root's actual configured background. */
+    public float getWorkspaceBackgroundProgressForState(LauncherState state) {
+        return WorkspaceBackgroundMath.transitionProgressForState(mWorkspaceBackgroundColor,
+                workspaceBackgroundProgressForState(state) == 1f,
+                state == LauncherState.ALL_APPS);
     }
 
     @Override

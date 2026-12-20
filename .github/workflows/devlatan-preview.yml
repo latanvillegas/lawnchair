@@ -2,7 +2,7 @@ name: Devlatan Preview APK
 
 # Trigger once when this workflow is introduced/updated on this exact branch.
 # A normal source push does not implicitly start another Preview.
-# Preview checkpoint: feature pruning based on 1cc3757.
+# Preview checkpoint: AMOLED drawer continuity and targeted performance fixes (df677b8).
 on:
   push:
     branches: [devlatan]

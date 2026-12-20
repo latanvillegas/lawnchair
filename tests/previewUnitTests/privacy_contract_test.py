@@ -259,5 +259,55 @@ class FeaturePruningContract(unittest.TestCase):
         self.assertIn("onNavigate(AppDrawer)", dashboard)
 
 
+class AmoledDrawerTransitionContract(unittest.TestCase):
+    def test_opaque_amoled_root_survives_all_apps_transition_and_settle(self):
+        root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
+        animation = (ROOT / "src/com/android/launcher3/WorkspaceStateTransitionAnimation.java").read_text()
+        policy = read("theme/color/WorkspaceBackgroundMath.java")
+        launcher = read("LawnchairLauncher.kt")
+        self.assertIn("WorkspaceBackgroundMath.transitionProgressForState(mWorkspaceBackgroundColor,", root)
+        self.assertIn("state == LauncherState.ALL_APPS", root)
+        self.assertIn("allAppsState && color == 0xff000000", policy)
+        # Both animated and direct/gesture-completion paths must use the same policy.
+        self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", animation)
+        self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", launcher)
+        self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", animation)
+        self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", launcher)
+
+
+class LauncherPerformanceContract(unittest.TestCase):
+    def test_startup_does_not_block_on_manual_database_checkpoint(self):
+        launcher = read("LawnchairLauncher.kt")
+        startup = launcher.split("override fun onCreate(", 1)[1].split("override fun onNewIntent(", 1)[0]
+        self.assertNotIn("checkpointSync()", startup)
+        self.assertNotIn("wal_checkpoint", startup)
+
+    def test_icon_reload_requires_opt_in_and_configured_pack(self):
+        config = ET.parse(ROOT / "lawnchair/res/values/config.xml")
+        self.assertEqual("false", config.find(".//bool[@name='config_default_always_reload_icons']").text)
+        launcher = read("LawnchairLauncher.kt")
+        method = launcher.split("private fun reloadIconsIfNeeded()", 1)[1].split("companion object", 1)[0]
+        self.assertIn("prefs.iconPackPackage.get().isNotBlank() &&", method)
+        self.assertIn("preferenceManager2.alwaysReloadIcons.firstCached()", method)
+        self.assertLess(method.index("iconPackPackage"), method.index("model.reloadIfActive()"))
+
+    def test_no_rebinding_of_disabled_predictions_on_state_or_resume(self):
+        launcher = read("LawnchairLauncher.kt")
+        self.assertNotIn("refreshPredictionContainersFromModel", launcher)
+        self.assertNotIn("bindPredictedContainerInfo", launcher)
+        self.assertIn("PREDICTIONS_ENABLED = false", read("PrunedFeatures.java"))
+
+    def test_wallpaper_blur_uses_one_source_bitmap(self):
+        root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
+        blur = root.split("private void setUpBlur(", 1)[1].split("private void handleSystemWindowInsets", 1)[0]
+        self.assertEqual(1, blur.count("Bitmap.createBitmap("))
+        self.assertEqual(1, blur.count("wallpaper.draw(canvas)"))
+        self.assertIn("WallpaperManager.getInstance(context).getDrawable()", blur)
+        self.assertIn("if (wallpaper == null)", blur)
+        self.assertNotIn("getScaledWallpaperDrawable", root)
+        self.assertIn("pref.getEnableWallpaperBlur().get()", root)
+        self.assertIn(".blur(originalBitmap)", blur)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
