@@ -39,7 +39,9 @@ class LiveInformationManager@Inject constructor(
 
     val enabled = preference(
         key = booleanPreferencesKey(name = "enabled"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_live_information_enabled),
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val endpoint = preference(

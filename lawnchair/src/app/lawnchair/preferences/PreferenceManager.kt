@@ -83,7 +83,7 @@ class PreferenceManager @Inject constructor(
     /** Controls how far a motion reading must move toward the gesture threshold. */
     val panToMoveSensitivity = FloatPref("pref_panToMoveSensitivity", 0.5f)
     val wrapAdaptiveIcons = BoolPref("prefs_wrapAdaptive", true)
-    val transparentIconBackground = BoolPref("prefs_transparentIconBackground", false)
+    val transparentIconBackground = BoolPref("prefs_transparentIconBackground", false).fixedValue()
     val shadowBGIcons = BoolPref("pref_shadowBGIcons", true)
     val addIconToHome = BoolPref("pref_add_icon_to_home", true)
 
@@ -171,12 +171,12 @@ class PreferenceManager @Inject constructor(
     // Keep the explicit web-search action separate from network requests while typing.
     val searchResultStartPageSuggestion = BoolPref("pref_searchResultStartPageSuggestion", true, recreate)
     val searchResultWebSuggestions = BoolPref("pref_searchResultWebSuggestions", false, recreate)
-    val allowExternalCrashReportUpload = BoolPref("pref_allowExternalCrashReportUpload", false)
+    val allowExternalCrashReportUpload = BoolPref("pref_allowExternalCrashReportUpload", false).fixedValue()
     val searchResultSettingsEntry = BoolPref("pref_searchResultSettingsEntry", false, recreate)
     val searchResulRecentSuggestion = BoolPref("pref_searchResultRecentSuggestion", false, recreate)
 
-    val themedIcons = BoolPref("themed_icons", false, reloadIcons)
-    val drawerThemedIcons = BoolPref("drawer_themed_icons", false, reloadIcons)
+    val themedIcons = BoolPref("themed_icons", false, reloadIcons).fixedValue()
+    val drawerThemedIcons = BoolPref("drawer_themed_icons", false, reloadIcons).fixedValue()
 
     val hotseatQsbCornerRadius = FloatPref("pref_hotseatQsbCornerRadius", 1F, recreate)
     val hotseatQsbAlpha = IntPref("pref_searchHotseatTranparency", 100, recreate)
@@ -215,8 +215,8 @@ class PreferenceManager @Inject constructor(
         context.getApkVersionComparison().first[0],
     )
 
-    val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false)
-    val prioritizeThemedIconSource = BoolPref("pref_prioritizeThemedIconSource", false, reloadIcons)
+    val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false).fixedValue()
+    val prioritizeThemedIconSource = BoolPref("pref_prioritizeThemedIconSource", false, reloadIcons).fixedValue()
 
     override fun close() {
         sp.unregisterOnSharedPreferenceChangeListener(this)

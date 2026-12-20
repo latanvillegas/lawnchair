@@ -19,7 +19,6 @@ import app.lawnchair.backup.ui.restoreNovaBackupGraph
 import app.lawnchair.preferences.BasePreferenceManager
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
-import app.lawnchair.ui.preferences.about.About
 import app.lawnchair.ui.preferences.about.acknowledgements.Acknowledgements
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreferenceModelList
 import app.lawnchair.ui.preferences.components.colorpreference.ColorSelection
@@ -46,9 +45,7 @@ import app.lawnchair.ui.preferences.destinations.QuickstepPreferences
 import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
 import app.lawnchair.ui.preferences.destinations.ShapePreference
-import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
 import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
-import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
 import com.android.launcher3.util.ComponentKey
 import soup.compose.material.motion.animation.materialSharedAxisXIn
 import soup.compose.material.motion.animation.materialSharedAxisXOut
@@ -117,10 +114,10 @@ fun PreferenceNavigation(
         ) { IconPackPreferences() }
         composable<GeneralThemedIcons>(
             deepLinks = getDeepLink(GeneralThemedIcons),
-        ) { ThemedIconsPreferences() }
+        ) { GeneralPreferences() }
         composable<GeneralAdvancedIcons>(
             deepLinks = getDeepLink(GeneralAdvancedIcons),
-        ) { AdvancedIconPreferences() }
+        ) { GeneralPreferences() }
         composable<GeneralIconShape> { backStackEntry ->
             val route: GeneralIconShape = backStackEntry.toRoute()
             ShapePreference(currentTab = route.selectedId)
@@ -184,7 +181,7 @@ fun PreferenceNavigation(
 
         composable<About>(
             deepLinks = getDeepLink(About),
-        ) { About() }
+        ) { GeneralPreferences() }
         composable<AboutLicenses>(
             deepLinks = getDeepLink(AboutLicenses),
         ) { Acknowledgements() }

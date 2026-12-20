@@ -213,7 +213,9 @@ class PreferenceManager2 @Inject constructor(
 
     val alwaysReloadIcons = preference(
         key = booleanPreferencesKey(name = "always_reload_icons"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_always_reload_icons),
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val colorStyle = preference(
@@ -377,14 +379,16 @@ class PreferenceManager2 @Inject constructor(
 
     val rememberPosition = preference(
         key = booleanPreferencesKey(name = "all_apps_remember_position"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_remember_position),
-        onSet = { reloadHelper.reloadGrid() },
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val showScrollbar = preference(
         key = booleanPreferencesKey(name = "all_apps_show_scrollbar"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_show_scrollbar),
-        onSet = { reloadHelper.recreate() },
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val showTopShadow = preference(

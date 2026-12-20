@@ -2,17 +2,14 @@ package app.lawnchair.ui.preferences.destinations
 
 import android.content.Context
 import androidx.annotation.StringRes
-import app.lawnchair.ui.preferences.navigation.About
 import app.lawnchair.ui.preferences.navigation.AppDrawer
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.BackupAndRestore
 import app.lawnchair.ui.preferences.navigation.ExperimentalFeatures
 import app.lawnchair.ui.preferences.navigation.Folders
 import app.lawnchair.ui.preferences.navigation.General
-import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
 import app.lawnchair.ui.preferences.navigation.GeneralIconShape
-import app.lawnchair.ui.preferences.navigation.GeneralThemedIcons
 import app.lawnchair.ui.preferences.navigation.Gestures
 import app.lawnchair.ui.preferences.navigation.HomeScreen
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
@@ -55,12 +52,9 @@ object SettingsSearchIndex {
             General,
             R.string.general_label,
             R.string.general_label,
-            R.string.privacy_network_title,
-            R.string.privacy_crash_upload,
             R.string.home_screen_rotation_label,
             R.string.updater,
             R.string.auto_updater_label,
-            R.string.live_information_label,
             R.string.font_label,
             R.string.fontWorkspace,
             R.string.fontHeading,
@@ -137,8 +131,6 @@ object SettingsSearchIndex {
             R.string.show_labels,
             R.string.label_size,
             R.string.twoline_label,
-            R.string.pref_all_apps_remember_position_title,
-            R.string.pref_all_apps_show_scrollbar_title,
             R.string.icon_appearance,
             R.string.icon_brightness,
             R.string.icon_saturation,
@@ -242,29 +234,8 @@ object SettingsSearchIndex {
         addSection(
             General,
             R.string.general_label,
-            R.string.themed_icon_title,
-            R.string.themed_icons_source_title,
-            R.string.what_to_apply_first,
-            R.string.enforce_themed_icons_title,
-            R.string.transparent_background_icons_label,
-            destination = GeneralThemedIcons,
-        )
-        addSection(
-            General,
-            R.string.general_label,
             R.string.icon_shape_label,
             destination = GeneralIconShape(),
-        )
-        addSection(
-            General,
-            R.string.general_label,
-            R.string.advanced_icon_settings_title,
-            R.string.always_reload_icons_label,
-            R.string.shadow_bg_icons_label,
-            R.string.auto_adaptive_icons_label,
-            R.string.reshape_unthemed_icons_title,
-            R.string.background_lightness_label,
-            destination = GeneralAdvancedIcons,
         )
         addSection(
             HomeScreen,
@@ -290,6 +261,5 @@ object SettingsSearchIndex {
             R.string.hidden_apps_label,
             destination = AppDrawerHiddenApps,
         )
-        addSection(About, R.string.about_label, R.string.about_label)
     }.distinct()
 }

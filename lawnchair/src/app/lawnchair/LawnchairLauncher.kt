@@ -48,14 +48,12 @@ import app.lawnchair.root.RootNotAvailableException
 import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
-import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
-import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -109,14 +107,6 @@ class LawnchairLauncher : QuickstepLauncher() {
                 insetsController.hide(WindowInsetsCompat.Type.statusBars())
             }
         }
-    }
-    private val rememberPositionStateListener = object : StateManager.StateListener<LauncherState> {
-        override fun onStateTransitionStart(toState: LauncherState) {
-            if (toState is AllAppsState) {
-                mAppsView.activeRecyclerView.restoreScrollPosition()
-            }
-        }
-        override fun onStateTransitionComplete(finalState: LauncherState) {}
     }
     private val statusBarClockListener = object : StateManager.StateListener<LauncherState> {
         override fun onStateTransitionStart(toState: LauncherState) {
@@ -199,16 +189,6 @@ class LawnchairLauncher : QuickstepLauncher() {
                 }
             }
         }.launchIn(scope = lifecycleScope)
-        preferenceManager2.rememberPosition.get().onEach {
-            with(launcher.stateManager) {
-                if (it) {
-                    addStateListener(rememberPositionStateListener)
-                } else {
-                    removeStateListener(rememberPositionStateListener)
-                }
-            }
-        }.launchIn(scope = lifecycleScope)
-
         prefs.overrideWindowCornerRadius.subscribeValues(this) {
             QuickStepContract.sHasCustomCornerRadius = it
         }
@@ -228,19 +208,10 @@ class LawnchairLauncher : QuickstepLauncher() {
             LauncherOptionsPopup.migrateLegacyPreferences(launcher)
         }
 
-        // Handle update from version 12 Alpha 4 to version 12 Alpha 5.
-        if (
-            prefs.themedIcons.get() &&
-            packageManager.getThemedIconPacksInstalled(this).isEmpty()
-        ) {
-            prefs.themedIcons.set(newValue = false)
-        }
-
         colorScheme = themeProvider.colorScheme
 
         showQuickstepWarningIfNecessary()
 
-        reloadIconsIfNeeded()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -514,18 +485,6 @@ class LawnchairLauncher : QuickstepLauncher() {
                 sRestartFlags = 0
                 recreate()
             }
-        }
-    }
-
-    /**
-     * Reloads app icons if there is an active icon pack & [PreferenceManager2.alwaysReloadIcons] is enabled.
-     */
-    private fun reloadIconsIfNeeded() {
-        if (
-            prefs.iconPackPackage.get().isNotBlank() &&
-            preferenceManager2.alwaysReloadIcons.firstCached()
-        ) {
-            LauncherAppState.getInstance(this).model.reloadIfActive()
         }
     }
 
