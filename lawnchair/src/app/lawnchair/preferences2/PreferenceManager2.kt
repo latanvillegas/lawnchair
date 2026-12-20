@@ -17,7 +17,6 @@
 package app.lawnchair.preferences2
 
 import android.content.Context
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.Preferences
@@ -52,7 +51,6 @@ import app.lawnchair.theme.color.ColorStyle
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.toOptionOrderString
 import app.lawnchair.ui.preferences.components.HiddenAppsInSearch
-import app.lawnchair.ui.preferences.data.liveinfo.LiveInformationManager
 import app.lawnchair.util.kotlinxJson
 import app.lawnchair.views.overlay.FullScreenOverlayMode
 import com.android.launcher3.BuildConfig
@@ -72,7 +70,6 @@ import com.android.launcher3.util.DaggerSingletonObject
 import com.android.launcher3.util.DynamicResource
 import com.android.launcher3.util.SafeCloseable
 import com.patrykmichalik.opto.core.PreferenceManager
-import com.patrykmichalik.opto.core.firstBlocking
 import com.patrykmichalik.opto.core.setBlocking
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -97,8 +94,6 @@ class PreferenceManager2 @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val resourceProvider = DynamicResource.provider(context)
-    private var liveInformationManager: LiveInformationManager =
-        LiveInformationManager.getInstance(context)
 
     private fun idpPreference(
         key: Preferences.Key<Int>,
@@ -320,9 +315,7 @@ class PreferenceManager2 @Inject constructor(
 
     val hotseatQsbProvider = preference(
         key = stringPreferencesKey(name = "dock_search_bar_provider"),
-        defaultValue = getRemoteDefault("dock_search_bar_provider")?.let {
-            QsbSearchProvider.fromId(it)
-        } ?: QsbSearchProvider.resolveDefault(context),
+        defaultValue = QsbSearchProvider.resolveDefault(context),
         parse = { QsbSearchProvider.fromId(it) },
         save = { it.id },
     )
@@ -500,6 +493,35 @@ class PreferenceManager2 @Inject constructor(
         key = booleanPreferencesKey(name = "auto_show_keyboard_in_drawer"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_auto_show_keyboard_in_drawer),
     )
+
+    val workspaceBackgroundColor = preference(
+        key = stringPreferencesKey(name = "workspace_background_color"),
+        defaultValue = ColorOption.Default as ColorOption,
+        parse = { value ->
+            // Only fixed colors are valid here; dynamic accent/wallpaper palettes are not a
+            // replacement for the original wallpaper.
+            if (value.matches(Regex("custom[|]#[0-9a-fA-F]{8}"))) ColorOption.fromString(value)
+            else ColorOption.Default
+        },
+        save = ColorOption::toString,
+        onSet = { withFreshCache { reloadHelper.recreate() } },
+    )
+
+    val workspaceBackgroundOpacity = preference(
+        key = floatPreferencesKey(name = "workspace_background_opacity"),
+        defaultValue = 1f,
+        onSet = { withFreshCache { reloadHelper.recreate() } },
+    )
+
+    fun resetWorkspaceBackground() {
+        scope.launch {
+            preferencesDataStore.edit { values ->
+                values.remove(workspaceBackgroundColor.key)
+                values.remove(workspaceBackgroundOpacity.key)
+            }
+            withFreshCache { reloadHelper.recreate() }
+        }
+    }
 
     val workspaceTextColor = preference(
         key = stringPreferencesKey(name = "workspace_text_color"),
@@ -689,8 +711,7 @@ class PreferenceManager2 @Inject constructor(
     val webSuggestionProvider = preference(
         key = stringPreferencesKey(name = "web_suggestion_provider"),
         defaultValue = WebSearchProvider.fromString(
-            getRemoteDefault("web_suggestion_provider")
-                ?: context.resources.getString(R.string.config_default_web_suggestion_provider),
+            context.resources.getString(R.string.config_default_web_suggestion_provider),
         ),
         parse = { WebSearchProvider.fromString(it) },
         save = { it.toString() },
@@ -1045,17 +1066,6 @@ class PreferenceManager2 @Inject constructor(
         scope.cancel()
     }
 
-    private fun getRemoteDefault(key: String): String? = liveInformationManager.liveInformation
-        .firstBlocking()
-        .features[key]
-        .also { value ->
-            if (value == null) {
-                Log.d(TAG, "getRemoteDefault: $key -> no remote default")
-            } else {
-                Log.d(TAG, "getRemoteDefault: $key -> $value")
-            }
-        }
-
     companion object {
         private val Context.preferencesDataStore by preferencesDataStore(
             name = "preferences",
@@ -1068,7 +1078,6 @@ class PreferenceManager2 @Inject constructor(
         @JvmStatic
         fun getInstance(context: Context) = INSTANCE.get(context)!!
 
-        private const val TAG = "PreferenceManager2"
     }
 }
 

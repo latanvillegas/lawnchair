@@ -1129,4 +1129,17 @@
     <string name="drawer_label_color">App drawer label color</string>
     <string name="reset_icon_appearance">Reset appearance</string>
     <string name="reset_icon_appearance_confirm">Reset icon and label appearance for this section?</string>
+    <string name="workspace_background_title">Home screen background</string>
+    <string name="workspace_background_description">Choose a color without changing the Android wallpaper.</string>
+    <string name="workspace_background_color">Home background color</string>
+    <string name="workspace_background_original">Original wallpaper</string>
+    <string name="workspace_background_amoled">AMOLED black (#000000)</string>
+    <string name="workspace_background_opacity">Home background opacity</string>
+    <string name="workspace_background_reset">Reset home background</string>
+    <string name="privacy_network_title">Privacy and network</string>
+    <string name="privacy_live_information_description">Download announcements from Lawnchair only when enabled.</string>
+    <string name="privacy_web_suggestions">Online suggestions while typing</string>
+    <string name="privacy_web_suggestions_description">Sends your typed search text to the selected web provider. Manual web search still works when off.</string>
+    <string name="privacy_crash_upload">Allow external crash report uploads</string>
+    <string name="privacy_crash_upload_description">Enables the manual upload action to katb.in. The full report is sent only when you select Upload; local sharing remains available.</string>
 </resources>

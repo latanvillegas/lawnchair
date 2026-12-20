@@ -68,6 +68,8 @@ jobs:
           test -x "$tools/zipalign"
           test -x "$tools/apksigner"
           echo "Android SDK verified: $sdk (platform 37.2, build-tools 37.0.0)"
+      - name: Verify privacy source contracts
+        run: python3 tests/previewUnitTests/privacy_contract_test.py
       - name: Run focused JVM tests and assemble one release variant
         shell: bash
         run: |
@@ -78,8 +80,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'OK (7 tests)' "$RUNNER_TEMP/preview-gradle.log"
-          echo "JVM tests: 7 passed, 0 failures (JUnitCore)"
+          grep -Fx 'OK (11 tests)' "$RUNNER_TEMP/preview-gradle.log"
+          echo "JVM tests: 11 passed, 0 failures (JUnitCore)"
           mapfile -t apks < <(find build/outputs/apk/lawnWithQuickstepGithub/release -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           mkdir -p "$RUNNER_TEMP/preview-input"

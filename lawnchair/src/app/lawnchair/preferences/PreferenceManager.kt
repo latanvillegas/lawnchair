@@ -168,7 +168,10 @@ class PreferenceManager @Inject constructor(
     val searchResultAllFiles = BoolPref("pref_searchResultAllFiles", false, recreate)
     val searchResultAudio = BoolPref("pref_searchResultAudio", false, recreate)
     val searchResultVisualMedia = BoolPref("pref_searchResultVisualMedia", false, recreate)
+    // Keep the explicit web-search action separate from network requests while typing.
     val searchResultStartPageSuggestion = BoolPref("pref_searchResultStartPageSuggestion", true, recreate)
+    val searchResultWebSuggestions = BoolPref("pref_searchResultWebSuggestions", false, recreate)
+    val allowExternalCrashReportUpload = BoolPref("pref_allowExternalCrashReportUpload", false)
     val searchResultSettingsEntry = BoolPref("pref_searchResultSettingsEntry", false, recreate)
     val searchResulRecentSuggestion = BoolPref("pref_searchResultRecentSuggestion", false, recreate)
 

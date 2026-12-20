@@ -35,4 +35,17 @@
     <string name="drawer_label_color">Color de las etiquetas del cajón</string>
     <string name="reset_icon_appearance">Restablecer apariencia</string>
     <string name="reset_icon_appearance_confirm">¿Restablecer la apariencia de los iconos y etiquetas de esta sección?</string>
+    <string name="workspace_background_title">Fondo de pantalla de inicio</string>
+    <string name="workspace_background_description">Elige un color sin cambiar el fondo de pantalla de Android.</string>
+    <string name="workspace_background_color">Color de fondo de inicio</string>
+    <string name="workspace_background_original">Fondo de pantalla original</string>
+    <string name="workspace_background_amoled">Negro AMOLED (#000000)</string>
+    <string name="workspace_background_opacity">Opacidad del fondo de inicio</string>
+    <string name="workspace_background_reset">Restablecer fondo de inicio</string>
+    <string name="privacy_network_title">Privacidad y red</string>
+    <string name="privacy_live_information_description">Descarga anuncios de Lawnchair solo cuando está activado.</string>
+    <string name="privacy_web_suggestions">Sugerencias en línea al escribir</string>
+    <string name="privacy_web_suggestions_description">Envía el texto de búsqueda al proveedor web seleccionado. La búsqueda web manual sigue disponible al desactivarlo.</string>
+    <string name="privacy_crash_upload">Permitir subir informes de errores</string>
+    <string name="privacy_crash_upload_description">Habilita la subida manual a katb.in. El informe completo solo se envía al pulsar Subir; se puede seguir compartiendo localmente.</string>
 </resources>

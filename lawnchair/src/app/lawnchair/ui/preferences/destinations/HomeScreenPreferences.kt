@@ -34,6 +34,7 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.color.ColorMode
+import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.IconAppearancePreferences
 import app.lawnchair.ui.preferences.components.FeedPreference
@@ -41,6 +42,7 @@ import app.lawnchair.ui.preferences.components.GestureHandlerPreference
 import app.lawnchair.ui.preferences.components.HomeLayoutSettings
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.OverlayHandlerPreference
+import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
@@ -158,6 +160,25 @@ fun HomeScreenPreferences(
             OverlayHandlerPreference(
                 adapter = prefs2.closingAppOverlay.getAdapter(),
                 label = stringResource(id = R.string.app_closing_animation),
+            )
+        }
+        PreferenceGroup(
+            heading = stringResource(R.string.workspace_background_title),
+            description = stringResource(R.string.workspace_background_description),
+        ) {
+            val background by prefs2.workspaceBackgroundColor.getAdapter()
+            ColorPreference(preference = prefs2.workspaceBackgroundColor)
+            SliderPreference(
+                label = stringResource(R.string.workspace_background_opacity),
+                adapter = prefs2.workspaceBackgroundOpacity.getAdapter(),
+                valueRange = 0f..1f,
+                step = 0.01f,
+                showAsPercentage = true,
+                enabled = background is ColorOption.CustomColor,
+            )
+            ClickablePreference(
+                label = stringResource(R.string.workspace_background_reset),
+                onClick = prefs2::resetWorkspaceBackground,
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.wallpaper)) {

@@ -163,7 +163,7 @@ fun overrideAllAppsTextColor(textView: TextView) {
     val luminance = getAllAppsBaseColor(context, ColorTokens.AllAppsScrimColor.resolveColor(context)).luminance
     val opacity = PreferenceManager.getInstance(context).drawerOpacity.get()
     if (luminance > 0.5f || opacity <= 0.3f) {
-        textView.setTextColor(Themes.getAttrColor(context, R.attr.allAppsAlternateTextColor))
+        textView.setTextColor(Themes.getAttrColor(Themes.getDrawerContrastContext(context), R.attr.allAppsAlternateTextColor))
     }
 }
 

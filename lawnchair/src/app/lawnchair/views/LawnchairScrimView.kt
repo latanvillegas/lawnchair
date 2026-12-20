@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Color
 import android.util.AttributeSet
 import app.lawnchair.preferences.PreferenceManager
-import com.android.launcher3.R
 import com.android.launcher3.util.SystemUiController
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.ScrimView
@@ -35,7 +34,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     }
 
     override fun isScrimDark() = if (drawerOpacity <= 0.3f) {
-        !Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)
+        !Themes.getDrawerWorkspaceDarkText(context)
     } else {
         super.isScrimDark()
     }

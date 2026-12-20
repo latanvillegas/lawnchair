@@ -14,6 +14,7 @@ import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import java.util.Queue
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,21 +31,22 @@ class UploaderService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO) + CoroutineName("UploaderService")
     private val uploadQueue: Queue<BugReport> = ConcurrentLinkedQueue()
 
-    override fun onBind(intent: Intent): IBinder {
-        TODO("not implemented")
-    }
+    override fun onBind(intent: Intent): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null) return START_REDELIVER_INTENT
-        val report = intent.getParcelableExtra<BugReport>("report") ?: return START_STICKY
+        val report = intent?.getParcelableExtra<BugReport>("report")
         synchronized(lock) {
-            uploadQueue.offer(report)
             latestStartId = startId
+            if (report == null) {
+                if (job == null) stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            uploadQueue.offer(report)
             if (job == null) {
                 job = scope.launch { startUpload() }
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private suspend fun startUpload() {
@@ -59,16 +61,17 @@ class UploaderService : Service() {
             } ?: break
             try {
                 report = report.copy(link = UploaderUtils.upload(report))
-            } catch (e: Throwable) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 Log.d("UploaderService", "failed to upload bug report", e)
                 report = report.copy(uploadError = true)
-            } finally {
-                sendBroadcast(
-                    Intent(this, BugReportReceiver::class.java)
-                        .setAction(BugReportReceiver.UPLOAD_COMPLETE_ACTION)
-                        .putExtra("report", report),
-                )
             }
+            sendBroadcast(
+                Intent(this, BugReportReceiver::class.java)
+                    .setAction(BugReportReceiver.UPLOAD_COMPLETE_ACTION)
+                    .putExtra("report", report),
+            )
         }
         // Only stop the service if no new worker was started while draining.
         synchronized(lock) {

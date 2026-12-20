@@ -57,6 +57,7 @@ import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.LauncherRootView
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_WIDGETS_PREDICTION
@@ -498,6 +499,14 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
+        // Some gesture paths skip Workspace animation; settle the layer to the actual final state.
+        rootView?.let { root ->
+            if (root.hasWorkspaceBackground()) {
+                root.workspaceBackgroundProgress.updateValue(
+                    LauncherRootView.workspaceBackgroundProgressForState(state),
+                )
+            }
+        }
         refreshPredictionContainersFromModel()
     }
 

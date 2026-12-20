@@ -6,11 +6,18 @@ import android.util.Log
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.R
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import okhttp3.Request
 import org.json.JSONArray
 
@@ -65,19 +72,33 @@ object CustomWebSearchProvider : WebSearchProvider {
             val url = suggestionsUrlTemplate.replace("%s", encodedQuery)
 
             val request = Request.Builder().url(url).build()
-            okHttpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val responseBody = response.body.string()
-                    // We assume a standard OpenSearch format, as it's the most common.
-                    val suggestions = parseOpenSearchResponse(responseBody)
-                    emit(suggestions)
-                } else {
-                    Log.w(TAG, "Failed to retrieve suggestions: ${response.code}")
-                    emit(emptyList())
-                }
+            val suggestions = suspendCancellableCoroutine<List<String>> { continuation ->
+                val call = okHttpClient.newCall(request)
+                continuation.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        continuation.resume(emptyList())
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        val results = response.use {
+                            if (!continuation.isActive || !it.isSuccessful) {
+                                emptyList()
+                            } else {
+                                runCatching { parseOpenSearchResponse(it.body.string()) }
+                                    .getOrDefault(emptyList())
+                            }
+                        }
+                        continuation.resume(results)
+                    }
+                })
             }
+            emit(suggestions)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error during suggestion retrieval", e)
+            // Exception text may contain the user's custom URL and query.
+            Log.w(TAG, "Error during suggestion retrieval")
             emit(emptyList())
         }
     }.flowOn(Dispatchers.IO)
@@ -97,7 +118,7 @@ object CustomWebSearchProvider : WebSearchProvider {
             val suggestionsArray = jsonArray.getJSONArray(1)
             (0 until suggestionsArray.length()).map { suggestionsArray.getString(it) }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse custom provider response", e)
+            Log.w(TAG, "Failed to parse custom provider response")
             emptyList()
         }
     }

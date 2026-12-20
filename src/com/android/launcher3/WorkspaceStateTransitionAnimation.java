@@ -194,11 +194,15 @@ public class WorkspaceStateTransitionAnimation {
 
         if (!config.hasAnimationFlag(SKIP_SCRIM)) {
             setScrim(propertySetter, state, config);
+        } else {
+            // Even when the caller owns the scrim animation, the home layer follows Workspace.
+            setWorkspaceBackground(propertySetter, state, config);
         }
     }
 
     public void setScrim(PropertySetter propertySetter, LauncherState state,
             StateAnimationConfig config) {
+        setWorkspaceBackground(propertySetter, state, config);
         Scrim workspaceDragScrim = mLauncher.getDragLayer().getWorkspaceDragScrim();
         propertySetter.setFloat(workspaceDragScrim, SCRIM_PROGRESS,
                 state.getWorkspaceBackgroundAlpha(mLauncher), LINEAR);
@@ -210,6 +214,16 @@ public class WorkspaceStateTransitionAnimation {
         propertySetter.setScrimColors(mLauncher.getScrimView(),
                 state.getWorkspaceScrimColor(mLauncher),
                 config.getInterpolator(ANIM_SCRIM_FADE, ACCELERATE_2));
+    }
+
+    private void setWorkspaceBackground(PropertySetter setter, LauncherState state,
+            StateAnimationConfig config) {
+        LauncherRootView root = mLauncher.getRootView();
+        if (root.hasWorkspaceBackground()) {
+            setter.setFloat(root.getWorkspaceBackgroundProgress(), AnimatedFloat.VALUE,
+                    LauncherRootView.workspaceBackgroundProgressForState(state),
+                    config.getInterpolator(ANIM_SCRIM_FADE, LINEAR));
+        }
     }
 
     public void applyChildState(LauncherState state, CellLayout cl, int childIndex) {

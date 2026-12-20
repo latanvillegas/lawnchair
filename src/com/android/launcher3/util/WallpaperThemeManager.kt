@@ -32,6 +32,7 @@ class WallpaperThemeManager(private val activity: Activity) :
     WallpaperManagerCompat.OnColorsChangedListener {
 
     private var themeRes: Int = R.style.AppTheme
+    private var wallpaperThemeRes: Int = R.style.AppTheme
 
     private var recreateToUpdateTheme = false
 
@@ -40,6 +41,7 @@ class WallpaperThemeManager(private val activity: Activity) :
         WallpaperManagerCompat.INSTANCE.get(activity).addOnChangeListener(this);
         WallpaperColorHints.get(activity).registerOnColorHintsChangedListener(this)
         val expectedTheme = Themes.getActivityThemeRes(activity)
+        wallpaperThemeRes = Themes.getWallpaperThemeRes(activity)
         if (expectedTheme != themeRes) {
             themeRes = expectedTheme
             activity.setTheme(expectedTheme)
@@ -68,7 +70,11 @@ class WallpaperThemeManager(private val activity: Activity) :
     override fun onColorHintsChanged(colorHints: Int) = updateTheme()
 
     fun updateTheme() {
-        if (themeRes != Themes.getActivityThemeRes(activity)) {
+        // A fixed home color can mask a wallpaper contrast change. The transparent drawer
+        // still follows the real wallpaper, so recreate if either theme variant changed.
+        if (themeRes != Themes.getActivityThemeRes(activity) ||
+            wallpaperThemeRes != Themes.getWallpaperThemeRes(activity)
+        ) {
             recreateToUpdateTheme()
         }
     }

@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.ViewDebug;
 import android.view.WindowInsets;
 
+import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.graphics.SysUiScrim;
 import com.android.launcher3.statemanager.StatefulContainer;
 
@@ -29,6 +30,7 @@ import com.hoko.blur.HokoBlur;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.theme.color.WorkspaceBackground;
 import app.lawnchair.util.FileAccessManager;
 import app.lawnchair.util.FileAccessState;
 
@@ -52,6 +54,10 @@ public class LauncherRootView extends InsettableFrameLayout {
     private final boolean mEnableTaskbarOnPhone;
 
     private final PreferenceManager pref;
+    private final int mWorkspaceBackgroundColor;
+    private final Paint mWorkspaceBackgroundPaint = new Paint();
+    private final AnimatedFloat mWorkspaceBackgroundProgress =
+            new AnimatedFloat(() -> invalidate(), 1f);
 
     public LauncherRootView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -62,6 +68,9 @@ public class LauncherRootView extends InsettableFrameLayout {
         PreferenceManager2 prefs2 = PreferenceManager2.getInstance(context);
         
         mEnableTaskbarOnPhone = PreferenceCacheExtensionsKt.firstCached(prefs2.getEnableTaskbarOnPhone());
+        mWorkspaceBackgroundColor = mStatefulContainer instanceof Launcher
+                ? WorkspaceBackground.resolveColor(context) : Color.TRANSPARENT;
+        mWorkspaceBackgroundPaint.setColor(mWorkspaceBackgroundColor);
 
         FileAccessManager fileAccessManager = FileAccessManager.getInstance(context);
         FileAccessState wallpaperAccessState = fileAccessManager.getWallpaperAccessState().getValue();
@@ -189,8 +198,30 @@ public class LauncherRootView extends InsettableFrameLayout {
         }
     }
 
+    public AnimatedFloat getWorkspaceBackgroundProgress() {
+        return mWorkspaceBackgroundProgress;
+    }
+
+    public boolean hasWorkspaceBackground() {
+        return Color.alpha(mWorkspaceBackgroundColor) != 0;
+    }
+
+    public static float workspaceBackgroundProgressForState(LauncherState state) {
+        return state == LauncherState.NORMAL || state == LauncherState.SPRING_LOADED
+                || state == LauncherState.EDIT_MODE || state == LauncherState.HINT_STATE
+                || state == LauncherState.HINT_STATE_TWO_BUTTON ? 1f : 0f;
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        // Behind all workspace content and existing scrims; never replaces the system wallpaper
+        // or the optional blurred wallpaper drawable. No separate touch or accessibility layer.
+        if (hasWorkspaceBackground() && mWorkspaceBackgroundProgress.value > 0f) {
+            int alpha = Math.round(Color.alpha(mWorkspaceBackgroundColor)
+                    * Math.min(1f, mWorkspaceBackgroundProgress.value));
+            mWorkspaceBackgroundPaint.setAlpha(alpha);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), mWorkspaceBackgroundPaint);
+        }
         mSysUiScrim.draw(canvas);
         super.dispatchDraw(canvas);
     }

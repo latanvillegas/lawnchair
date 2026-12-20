@@ -9,8 +9,10 @@ import app.lawnchair.search.algorithms.engine.SearchProvider
 import app.lawnchair.search.algorithms.engine.SearchResult
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.timeout
@@ -25,7 +27,9 @@ object WebSuggestionProvider : SearchProvider {
         val prefs = PreferenceManager.getInstance(context)
         val prefs2 = PreferenceManager2.getInstance(context)
 
-        if (query.isBlank() || !prefs.searchResultStartPageSuggestion.get()) {
+        if (query.isBlank() || !prefs.searchResultStartPageSuggestion.get() ||
+            !prefs.searchResultWebSuggestions.get()
+        ) {
             return flow { emit(emptyList()) }
         }
 
@@ -36,21 +40,34 @@ object WebSuggestionProvider : SearchProvider {
         val webProvider = provider
             .configure(context)
 
-        return webProvider.getSuggestions(query)
-            .timeout(timeout.milliseconds)
-            .catch {
-                if (it is TimeoutCancellationException) {
-                    Log.w(TAG, "Web suggestion request timed out")
-                    emit(emptyList())
-                }
+        return flow {
+            // The local algorithm cancels the previous search when text changes.
+            // Debounce only network suggestions; app/contact/file results remain immediate.
+            delay(250)
+            if (!prefs.searchResultStartPageSuggestion.get() || !prefs.searchResultWebSuggestions.get()) {
+                emit(emptyList())
+                return@flow
             }
-            .map { suggestions ->
-                suggestions
-                    .take(maxResults)
-                    .map { suggestion ->
-                        SearchResult.WebSuggestion(suggestion = suggestion, provider = webProvider.id)
+            emitAll(
+                webProvider.getSuggestions(query)
+                    .timeout(timeout.milliseconds)
+                    .catch {
+                        if (it is TimeoutCancellationException) {
+                            Log.w(TAG, "Web suggestion request timed out")
+                            emit(emptyList())
+                        } else {
+                            throw it
+                        }
                     }
-            }
+                    .map { suggestions ->
+                        suggestions
+                            .take(maxResults)
+                            .map { suggestion ->
+                                SearchResult.WebSuggestion(suggestion = suggestion, provider = webProvider.id)
+                            }
+                    },
+            )
+        }
     }
 
     const val TAG: String = "WebSuggestionProvider"

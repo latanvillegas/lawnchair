@@ -58,6 +58,9 @@ public class IconAppearanceMathTest {
     public void settingsSearchMatchesLocalizedTitlesAndSections() {
         assertEquals(true, SettingsSearchMatcher.matches("TAMANO CAJON", "Tamaño de los iconos", "Cajón de aplicaciones"));
         assertEquals(true, SettingsSearchMatcher.matches("saturacion iconos", "Saturación de los iconos", "Pantalla de inicio"));
+        assertEquals(true, SettingsSearchMatcher.matches("fondo inicio", "Color de fondo de inicio", "Pantalla de inicio"));
+        assertEquals(true, SettingsSearchMatcher.matches("opacidad fondo inicio", "Opacidad del fondo de inicio", "Pantalla de inicio"));
+        assertEquals(true, SettingsSearchMatcher.matches("amoled", "Negro AMOLED (#000000)", "Pantalla de inicio"));
         assertEquals(true, SettingsSearchMatcher.matches("brightness drawer", "Icon brightness", "App drawer"));
         assertEquals(false, SettingsSearchMatcher.matches("brightness home", "Icon brightness", "App drawer"));
         assertEquals(false, SettingsSearchMatcher.matches("  ", "Icon brightness", "App drawer"));

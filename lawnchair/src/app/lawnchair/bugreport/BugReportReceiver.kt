@@ -14,6 +14,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.requireSystemService
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
@@ -21,10 +22,10 @@ import com.android.launcher3.R
 class BugReportReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val report = intent.getParcelableExtra<BugReport>("report")!!
+        val report = intent.getParcelableExtra<BugReport>("report") ?: return
         when (intent.action) {
             COPY_ACTION -> copyReport(context, report)
-            UPLOAD_ACTION -> startUpload(context, report)
+            UPLOAD_ACTION -> if (externalUploadAllowed(context)) startUpload(context, report) else notify(context, report)
             UPLOAD_COMPLETE_ACTION -> notify(context, report)
         }
     }
@@ -37,7 +38,8 @@ class BugReportReceiver : BroadcastReceiver() {
 
     private fun startUpload(context: Context, report: BugReport) {
         notify(context, report, true)
-        context.startService(
+        ContextCompat.startForegroundService(
+            context,
             Intent(context, UploaderService::class.java)
                 .putExtra("report", report),
         )
@@ -53,6 +55,11 @@ class BugReportReceiver : BroadcastReceiver() {
         private const val COPY_ACTION = "${BuildConfig.APPLICATION_ID}.bugreport.COPY"
         private const val UPLOAD_ACTION = "${BuildConfig.APPLICATION_ID}.bugreport.UPLOAD"
         const val UPLOAD_COMPLETE_ACTION = "${BuildConfig.APPLICATION_ID}.bugreport.UPLOAD_COMPLETE"
+
+        // Fail closed if preferences are unavailable while handling a crash.
+        private fun externalUploadAllowed(context: Context): Boolean = runCatching {
+            PreferenceManager.getInstance(context).allowExternalCrashReportUpload.get()
+        }.getOrDefault(false)
 
         fun notify(context: Context, report: BugReport, uploading: Boolean = false) {
             val manager: NotificationManager = context.requireSystemService()
@@ -146,7 +153,7 @@ class BugReportReceiver : BroadcastReceiver() {
             if (uploading) {
                 builder.setOngoing(true)
                 builder.setProgress(0, 0, true)
-            } else if (report.link == null && UploaderUtils.IS_ALIVE_AVAILABLE) {
+            } else if (report.link == null && UploaderUtils.IS_ALIVE_AVAILABLE && externalUploadAllowed(context)) {
                 val uploadIntent = Intent(UPLOAD_ACTION)
                     .setPackage(BuildConfig.APPLICATION_ID)
                     .putExtra("report", report)

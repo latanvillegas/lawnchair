@@ -171,6 +171,13 @@ private fun LocalSearchSettings(
             navController.navigate(SearchProviderPreference(SearchProviderId.WEB))
         },
     )
+    if (prefs.searchResultStartPageSuggestion.getAdapter().state.value) {
+        SwitchPreference(
+            adapter = prefs.searchResultWebSuggestions.getAdapter(),
+            label = stringResource(R.string.privacy_web_suggestions),
+            description = stringResource(R.string.privacy_web_suggestions_description),
+        )
+    }
     val peopleAdapter = prefs.searchResultPeople.getAdapter()
     val peopleEnabled = rememberPermissionState(android.Manifest.permission.READ_CONTACTS).status.isGranted
     TwoTargetSwitchPreference(

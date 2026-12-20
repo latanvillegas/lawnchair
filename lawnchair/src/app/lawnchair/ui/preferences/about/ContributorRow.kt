@@ -18,25 +18,20 @@ package app.lawnchair.ui.preferences.about
 
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import app.lawnchair.ui.placeholder.PlaceholderHighlight
-import app.lawnchair.ui.placeholder.fade
-import app.lawnchair.ui.placeholder.placeholder
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
-import coil.compose.SubcomposeAsyncImage
 import com.android.launcher3.R
 
 /**
@@ -88,7 +83,7 @@ fun ContributorRow(
 fun ContributorRow(
     name: String,
     description: String,
-    photoUrl: String,
+    @Suppress("UNUSED_PARAMETER") photoUrl: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -102,24 +97,21 @@ fun ContributorRow(
             )
         },
         startWidget = {
-            SubcomposeAsyncImage(
-                model = photoUrl,
-                contentDescription = null,
+            // Local initials keep contributor attribution and links without fetching portraits.
+            Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .size(32.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainer),
-                loading = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .placeholder(
-                                visible = true,
-                                highlight = PlaceholderHighlight.fade(),
-                            ),
-                    )
-                },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = name.trim().split(Regex("\\s+")).take(2)
+                        .joinToString("") { it.take(1).uppercase() },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         },
     )
 }

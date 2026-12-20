@@ -52,8 +52,7 @@ fun ColorPreference(
     ColorPreference(
         label = stringResource(id = model.labelRes),
         selectedColor = adapter.state.value,
-        selectedEntry = model.dynamicEntries.firstOrNull { it.value == adapter.state.value }
-            ?: adapter.state.value.colorPreferenceEntry,
+        selectedEntry = model.entryFor(adapter.state.value),
         onClick = { navController.navigate(route = ColorSelectionRoute(model.prefObject.key.name)) },
         modifier = modifier,
     )

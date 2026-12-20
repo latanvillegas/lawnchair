@@ -1,6 +1,8 @@
 package app.lawnchair.ui.preferences.components.colorpreference
 
 import android.content.Context
+import android.graphics.Color
+import androidx.compose.ui.res.stringResource
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.theme.color.tokens.ColorTokens
@@ -19,6 +21,27 @@ class ColorPreferenceModelList @Inject constructor(
 
     init {
         val prefs = PreferenceManager2.getInstance(context)
+        registerModel(
+            ColorPreferenceModel(
+                prefObject = prefs.workspaceBackgroundColor,
+                labelRes = R.string.workspace_background_color,
+                fixedCustomColors = true,
+                dynamicEntries = listOf(
+                    ColorPreferenceEntry<ColorOption>(
+                        ColorOption.Default,
+                        { stringResource(R.string.workspace_background_original) },
+                        { Color.TRANSPARENT },
+                        { Color.TRANSPARENT },
+                    ),
+                    ColorPreferenceEntry<ColorOption>(
+                        ColorOption.CustomColor(Color.BLACK),
+                        { stringResource(R.string.workspace_background_amoled) },
+                        { Color.BLACK },
+                        { Color.BLACK },
+                    ),
+                ),
+            ),
+        )
         registerModel(
             ColorPreferenceModel(
                 prefObject = prefs.drawerIconAppearance.labelColor,

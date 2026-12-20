@@ -585,7 +585,9 @@ if (lawnchairPreview) {
     }
     def compileTests = tasks.register("compilePreviewAppearanceTests", JavaCompile) {
         dependsOn(compileAppearance)
-        source(testSource)
+        source(testSource,
+                file("lawnchair/src/app/lawnchair/theme/color/WorkspaceBackgroundMath.java"),
+                file("tests/previewUnitTests/src/app/lawnchair/theme/color/WorkspaceBackgroundMathTest.java"))
         classpath = files(kotlinOutput) + runtime
         destinationDirectory.set(javaOutput)
         options.release.set(21)
@@ -596,6 +598,7 @@ if (lawnchairPreview) {
         dependsOn(compileTests)
         classpath = files(kotlinOutput, javaOutput) + runtime
         mainClass.set("org.junit.runner.JUnitCore")
-        args("app.lawnchair.icons.IconAppearanceMathTest")
+        args("app.lawnchair.icons.IconAppearanceMathTest",
+                "app.lawnchair.theme.color.WorkspaceBackgroundMathTest")
     }
 }

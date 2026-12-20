@@ -31,6 +31,7 @@ import android.view.ContextThemeWrapper;
 
 import androidx.annotation.ColorInt;
 
+import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.icons.GraphicsUtils;
@@ -40,6 +41,8 @@ import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.ColorMode;
+import app.lawnchair.theme.color.WorkspaceBackground;
+import app.lawnchair.theme.color.WorkspaceBackgroundMath;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.wallpaper.WallpaperColorsCompat;
 import app.lawnchair.wallpaper.WallpaperManagerCompat;
@@ -67,10 +70,55 @@ public class Themes {
     }
 
     public static int getActivityThemeRes(Context context, int wallpaperColorHints) {
+        return getActivityThemeRes(context, wallpaperColorHints, context instanceof Launcher);
+    }
+
+    /** Drawer wallpaper-dependent contrast must not inherit the independent home color. */
+    public static int getWallpaperThemeRes(Context context) {
+        WallpaperColorsCompat colors = WallpaperManagerCompat.INSTANCE.get(context).getWallpaperColors();
+        return getActivityThemeRes(context, colors != null ? colors.getColorHints() : 0, false);
+    }
+
+    public static Context getDrawerContrastContext(Context context) {
+        // Preserve the original contextual theme (including blur overlays) when the home
+        // preference is inactive or the user explicitly selected a text color mode.
+        PreferenceManager2 prefs2 = PreferenceManager2.getInstance(context);
+        if (Color.alpha(WorkspaceBackground.resolveColor(context)) == 0
+                || PreferenceCacheExtensionsKt.firstCached(prefs2.getWorkspaceTextColor())
+                        != ColorMode.AUTO) {
+            return context;
+        }
+        return new ContextThemeWrapper(context, getWallpaperThemeRes(context));
+    }
+
+    public static boolean getDrawerWorkspaceDarkText(Context context) {
+        PreferenceManager2 prefs2 = PreferenceManager2.getInstance(context);
+        if (Color.alpha(WorkspaceBackground.resolveColor(context)) != 0
+                && PreferenceCacheExtensionsKt.firstCached(prefs2.getWorkspaceTextColor())
+                        == ColorMode.AUTO) {
+            WallpaperColorsCompat colors = WallpaperManagerCompat.INSTANCE.get(context).getWallpaperColors();
+            return colors != null && (colors.getColorHints() & HINT_SUPPORTS_DARK_TEXT) != 0;
+        }
+        return getAttrBoolean(context, R.attr.isWorkspaceDarkText);
+    }
+
+    private static int getActivityThemeRes(Context context, int wallpaperColorHints,
+            boolean useWorkspaceBackground) {
         PreferenceManager2 prefs2 = PreferenceManager2.getInstance(context);
         ColorMode colorMode = PreferenceCacheExtensionsKt.firstCached(prefs2.getWorkspaceTextColor());
         boolean supportsDarkText = (wallpaperColorHints & HINT_SUPPORTS_DARK_TEXT) != 0;
         boolean isMainColorDark = (wallpaperColorHints & HINT_SUPPORTS_DARK_THEME) != 0;
+        if (useWorkspaceBackground && colorMode == ColorMode.AUTO) {
+            int overlay = WorkspaceBackground.resolveColor(context);
+            if (Color.alpha(overlay) != 0) {
+                WallpaperColorsCompat colors = WallpaperManagerCompat.INSTANCE.get(context)
+                        .getWallpaperColors();
+                int wallpaper = colors != null ? colors.getPrimaryColor()
+                        : supportsDarkText ? Color.WHITE : Color.BLACK;
+                supportsDarkText = WorkspaceBackgroundMath.prefersDarkText(
+                        overlay, wallpaper, supportsDarkText);
+            }
+        }
 
         if (Utilities.isDarkTheme(context)) {
             if (colorMode == ColorMode.LIGHT) {

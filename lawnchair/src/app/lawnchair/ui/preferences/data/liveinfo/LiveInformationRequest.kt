@@ -25,7 +25,7 @@ val liveInformationService: LiveInformationService = retrofit.create()
 suspend fun getLiveInformation(endpoint: String): LiveInformation? = withContext(Dispatchers.IO) {
     try {
         val parsedEndpoint = endpoint.toHttpUrlOrNull()
-        if (parsedEndpoint == null || parsedEndpoint.scheme !in setOf("http", "https")) {
+        if (parsedEndpoint == null || parsedEndpoint.scheme != "https") {
             Log.w(TAG, "getLiveInformation: Invalid endpoint")
             return@withContext null
         }
@@ -34,7 +34,6 @@ suspend fun getLiveInformation(endpoint: String): LiveInformation? = withContext
 
         if (response.isSuccessful) {
             val liveInformation = response.body() ?: return@withContext null
-            Log.v(TAG, "getLiveInformation: $liveInformation")
 
             return@withContext liveInformation
         } else {
