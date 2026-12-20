@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
@@ -110,7 +111,10 @@ class UploaderService : Service() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
+        synchronized(lock) {
+            uploadQueue.clear()
+        }
         super.onDestroy()
-        job?.cancel()
     }
 }

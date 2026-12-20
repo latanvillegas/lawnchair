@@ -66,6 +66,61 @@ class PrivacyContractTest(unittest.TestCase):
         self.assertIn("if (job == null) stopSelf(startId)", uploader)
         self.assertIn("return START_NOT_STICKY", uploader)
 
+    def test_obsolete_contributor_metadata_is_removed(self):
+        models = read("ui/preferences/about/AboutModels.kt")
+        viewmodel = read("ui/preferences/about/AboutViewModel.kt")
+        row = read("ui/preferences/about/ContributorRow.kt")
+        service = read("ui/preferences/about/GithubService.kt")
+        for source in (models, viewmodel, row):
+            self.assertNotIn("photoUrl", source)
+            self.assertNotIn("githubUsername", source)
+        self.assertNotIn("avatars.githubusercontent.com", viewmodel)
+        self.assertNotIn("i.imgur.com", viewmodel)
+        self.assertNotIn("getRepositoryEvents", service)
+        self.assertNotIn("GitHubEvent", service)
+        self.assertIn("member.socialUrl.toUri()", row)
+        self.assertIn("getRepositoryCommits", service)
+        self.assertIn("downloadFile", service)
+
+    def test_preview_does_not_construct_nightly_updater(self):
+        viewmodel = read("ui/preferences/about/AboutViewModel.kt")
+        self.assertLess(viewmodel.index('BuildConfig.APPLICATION_ID.contains("nightly")'),
+                        viewmodel.index("NightlyBuildsRepository("))
+        self.assertIn("} else {\n        null\n    }", viewmodel)
+        self.assertIn("nightlyBuildsRepository?.let", viewmodel)
+        for action in ("downloadUpdate", "installUpdate", "resetToDownloaded"):
+            self.assertIn("nightlyBuildsRepository?." + action + "(", viewmodel)
+
+    def test_legacy_remote_features_are_ignored(self):
+        model = read("ui/preferences/data/liveinfo/model/LiveInformation.kt")
+        manager = read("ui/preferences/data/liveinfo/LiveInformationManager.kt")
+        request = read("ui/preferences/data/liveinfo/LiveInformationRequest.kt")
+        self.assertNotIn("val features:", model)
+        self.assertIn("val announcements:", model)
+        self.assertIn("kotlinxJson.decodeFromString<LiveInformation>", manager)
+        self.assertIn("kotlinxJson.asConverterFactory", request)
+        self.assertIn("ignoreUnknownKeys = true", read("util/LawnchairUtils.kt"))
+
+    def test_owned_upload_resources_are_released(self):
+        repository = read("ui/preferences/about/NightlyBuildsRepository.kt")
+        self.assertIn("api.downloadFile(url).use { responseBody ->", repository)
+        self.assertIn("responseBody.byteStream().use", repository)
+        uploader = read("bugreport/UploaderService.kt")
+        self.assertIn("scope.cancel()", uploader)
+        self.assertIn("uploadQueue.clear()", uploader)
+
+    def test_no_duplicate_gradle_declarations(self):
+        gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
+        for declaration in (
+            "baselineProfile projects.baselineProfile",
+            "implementation libs.androidx.activity.compose",
+            "implementation libs.androidx.constraintlayout",
+            "implementation libs.androidx.datastore.preferences",
+        ):
+            self.assertEqual(1, gradle.splitlines().count("    " + declaration))
+        self.assertIn("implementation libs.compose.ui.google.fonts", gradle)
+        self.assertIn("implementation libs.coil.compose", gradle)
+
     def test_localized_settings_and_index(self):
         names = {"privacy_network_title", "privacy_web_suggestions", "privacy_crash_upload",
                  "privacy_live_information_description", "privacy_web_suggestions_description",

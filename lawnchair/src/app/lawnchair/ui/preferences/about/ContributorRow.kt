@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +59,6 @@ fun ContributorRow(
     ContributorRow(
         name = member.name,
         description = description,
-        photoUrl = member.photoUrl,
         onClick = {
             val webpage = member.socialUrl.toUri()
             val intent = Intent(Intent.ACTION_VIEW, webpage)
@@ -75,7 +75,6 @@ fun ContributorRow(
  *
  * @param name The name of the contributor.
  * @param description The role and status of the contributor.
- * @param photoUrl The URL of the contributor's photo.
  * @param onClick The action to perform when the row is clicked.
  * @param modifier Optional [Modifier] for customization.
  */
@@ -83,10 +82,13 @@ fun ContributorRow(
 fun ContributorRow(
     name: String,
     description: String,
-    @Suppress("UNUSED_PARAMETER") photoUrl: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val initials = remember(name) {
+        name.trim().split(Regex("\\s+")).take(2)
+            .joinToString("") { it.take(1).uppercase() }
+    }
     PreferenceTemplate(
         title = { Text(text = name) },
         modifier = modifier,
@@ -106,8 +108,7 @@ fun ContributorRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = name.trim().split(Regex("\\s+")).take(2)
-                        .joinToString("") { it.take(1).uppercase() },
+                    text = initials,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

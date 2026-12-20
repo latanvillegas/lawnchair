@@ -33,21 +33,17 @@ data class AboutUiState(
  * Represents a team member involved in the project.
  *
  * This data class stores information about a team member, including their name,
- * role, photo, social media link, GitHub username, and current contribution status.
+ * role, social media link, and current contribution status.
  *
  * @param name The name of the team member.
  * @param role The [Role] of the team member within the project.
- * @param photoUrl The URL of the team member's profile photo.
  * @param socialUrl The URL to the team member's primary social media profile or website.
- * @param githubUsername The team member's GitHub username, if available. Defaults to `null`.
  * @param status The current [ContributorStatus] of the team member. Defaults to [ContributorStatus.Idle].
  */
 data class TeamMember(
     val name: String,
     val role: Role,
-    val photoUrl: String,
     val socialUrl: String,
-    val githubUsername: String? = null,
     val status: ContributorStatus = ContributorStatus.Idle,
 )
 

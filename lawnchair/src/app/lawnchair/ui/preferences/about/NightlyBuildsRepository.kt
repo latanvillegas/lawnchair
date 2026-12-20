@@ -179,25 +179,26 @@ class NightlyBuildsRepository(
             val apkDirPath = cacheDir.toPath().resolve("updates").createDirectories()
             val apkFilePath = apkDirPath.resolve("Lawnchair-update.apk").apply { deleteIfExists() }
 
-            val responseBody = api.downloadFile(url)
-            val totalBytes = responseBody.contentLength().toFloat()
-            if (totalBytes <= 0) {
-                Log.w(TAG, "Content length is invalid: $totalBytes")
-                return null
-            }
-
             val messageDigest = java.security.MessageDigest.getInstance("SHA-256")
 
-            responseBody.byteStream().use { input ->
-                apkFilePath.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    var bytesDownloaded = 0L
-                    var bytesRead: Int
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        output.write(buffer, 0, bytesRead)
-                        messageDigest.update(buffer, 0, bytesRead)
-                        bytesDownloaded += bytesRead
-                        onProgress(bytesDownloaded / totalBytes)
+            api.downloadFile(url).use { responseBody ->
+                val totalBytes = responseBody.contentLength().toFloat()
+                if (totalBytes <= 0) {
+                    Log.w(TAG, "Content length is invalid: $totalBytes")
+                    return null
+                }
+
+                responseBody.byteStream().use { input ->
+                    apkFilePath.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesDownloaded = 0L
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            output.write(buffer, 0, bytesRead)
+                            messageDigest.update(buffer, 0, bytesRead)
+                            bytesDownloaded += bytesRead
+                            onProgress(bytesDownloaded / totalBytes)
+                        }
                     }
                 }
             }
