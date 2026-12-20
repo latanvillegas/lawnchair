@@ -578,6 +578,16 @@ public class InvariantDeviceProfile {
         }
         supportedProfiles = Collections.unmodifiableList(localSupportedProfiles);
 
+        // Responsive cell specs can resolve to larger icons than the static display options.
+        // Retain enough source bitmap resolution for every supported orientation.
+        for (DeviceProfile profile : supportedProfiles) {
+            iconBitmapSize = Math.max(iconBitmapSize,
+                    Math.max(profile.iconSizePx, profile.folderChildIconSizePx));
+            allAppsIconBitmapSize = Math.max(allAppsIconBitmapSize,
+                    profile.getAllAppsProfile().getIconSizePx());
+        }
+        fillResIconDpi = getLauncherIconDensity(getRequiredIconBitmapSize());
+
         int numMinShownHotseatIconsForTablet = supportedProfiles
                 .stream()
                 .filter(deviceProfile -> deviceProfile.getDeviceProperties().isTablet())
@@ -903,6 +913,11 @@ public class InvariantDeviceProfile {
             return Collections.emptyList();
         }
         return result;
+    }
+
+    /** Bitmap size used by the shared icon factory and cache. */
+    public int getRequiredIconBitmapSize() {
+        return Math.max(iconBitmapSize, allAppsIconBitmapSize);
     }
 
     private int getLauncherIconDensity(int requiredSize) {

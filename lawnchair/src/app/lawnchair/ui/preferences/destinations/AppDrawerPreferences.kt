@@ -52,6 +52,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.Predictions
+import app.lawnchair.util.IconSizeFactor
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
 
@@ -173,7 +174,7 @@ fun AppDrawerPreferences(
                 label = stringResource(id = R.string.icon_sizes),
                 adapter = prefs2.drawerIconSizeFactor.getAdapter(),
                 step = 0.1f,
-                valueRange = 0.5F..1.5F,
+                valueRange = IconSizeFactor.range,
                 showAsPercentage = true,
             )
             SwitchPreference(

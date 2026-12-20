@@ -36,10 +36,16 @@ class IconSizeSteps(res: Resources) {
     fun minimumIconSize(): Int = steps[0]
 
     fun getNextLowerIconSize(iconSizePx: Int): Int {
+        if (iconSizePx > steps.last()) {
+            // Extend the largest interval for user-selected sizes above the AOSP table.
+            val step = max(1, steps.last() - steps.getOrElse(steps.lastIndex - 1) { steps.last() })
+            return max(steps.last(), iconSizePx - step)
+        }
         return steps[max(0, getIndexForIconSize(iconSizePx) - 1)]
     }
 
     fun getIconSmallerThan(cellSize: Int): Int {
+        if (cellSize >= steps.last()) return cellSize
         return steps.lastOrNull { it <= cellSize } ?: steps[0]
     }
 

@@ -57,6 +57,15 @@ class IconSizeStepsTest {
     }
 
     @Test
+    fun customSizesAboveTableAreReducedGradually() {
+        val largeIcon = 10_000
+        val smaller = iconSizeSteps.getNextLowerIconSize(largeIcon)
+        assertThat(smaller).isLessThan(largeIcon)
+        assertThat(smaller).isGreaterThan(iconSizeSteps.minimumIconSize())
+        assertThat(iconSizeSteps.getIconSmallerThan(9_000)).isEqualTo(9_000)
+    }
+
+    @Test
     fun getIconSmallerThan() {
         assertThat(iconSizeSteps.getIconSmallerThan(60)).isEqualTo(59)
 

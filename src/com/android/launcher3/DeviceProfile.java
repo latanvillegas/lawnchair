@@ -96,6 +96,7 @@ import app.lawnchair.hotseat.HotseatMode;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.ColorOption;
+import app.lawnchair.util.IconSizeFactor;
 
 @SuppressLint("NewApi")
 public class DeviceProfile {
@@ -1189,8 +1190,8 @@ public class DeviceProfile {
      * that setting otherwise.
      */
     private int getResponsiveIconSizePx() {
-        return Math.max(1, Math.round(mResponsiveWorkspaceCellSpec.getIconSize()
-                * PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor())));
+        return IconSizeFactor.scale(mResponsiveWorkspaceCellSpec.getIconSize(),
+                PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor()));
     }
 
     private int getCellLayoutHeightSpecification() {
@@ -1252,7 +1253,8 @@ public class DeviceProfile {
 
             if (cellWidthPx < iconSizePx) {
                 // get a smaller icon size
-                iconSizePx = mIconSizeSteps.getIconSmallerThan(cellWidthPx);
+                iconSizePx = Math.max(1, Math.min(cellWidthPx,
+                        mIconSizeSteps.getIconSmallerThan(cellWidthPx)));
             }
 
             if (isVerticalLayout) {
@@ -1364,13 +1366,16 @@ public class DeviceProfile {
         }
 
         // All apps
+        float drawerIconSizeFactor = IconSizeFactor.normalize(
+                PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getDrawerIconSizeFactor()));
         if (mIsResponsiveGrid) {
             mAllAppsProfile = AllAppsProfile.Factory.createAllAppsWithResponsive(
                     mResponsiveAllAppsCellSpec,
                     mResponsiveAllAppsWidthSpec,
                     mResponsiveAllAppsHeightSpec,
                     mIconSizeSteps,
-                    isVerticalBarLayout()
+                    isVerticalBarLayout(),
+                    drawerIconSizeFactor
             );
             updateAllAppsWithResponsiveMeasures();
         } else {
@@ -1389,6 +1394,20 @@ public class DeviceProfile {
             );
         }
         updateAllAppsContainerWidth();
+        // The adapter divides the remaining width after the configured drawer margins.
+        // Limit the actual drawable to that width, not just the initial profile cell.
+        int drawerContentWidth = Math.max(1, mDeviceProperties.getAvailableWidthPx()
+                - allAppsPadding.left - allAppsPadding.right - allAppsLeftRightMargin * 2);
+        int drawerColumnWidth = Math.max(1, drawerContentWidth / Math.max(1, numShownAllAppsColumns));
+        int requestedDrawerIconSize = getAllAppsProfile().getIconSizePx();
+        if (drawerIconSizeFactor > 1f) {
+            // The static grid may have reduced the icon before the user margins were applied.
+            requestedDrawerIconSize = mIsResponsiveGrid
+                    ? IconSizeFactor.scale(mResponsiveAllAppsCellSpec.getIconSize(), drawerIconSizeFactor)
+                    : pxFromDp(inv.allAppsIconSize[mTypeIndex], mMetrics);
+        }
+        mAllAppsProfile = getAllAppsProfile().fitIconWithinColumn(
+                drawerColumnWidth, requestedDrawerIconSize);
         if (isVerticalLayout && !mIsResponsiveGrid) {
             hideWorkspaceLabelsIfNotEnoughSpace();
         }
@@ -1540,7 +1559,8 @@ public class DeviceProfile {
 
             // Reduce icon width if it's wider than the expected folder cell width
             if (folderCellWidthPx < folderChildIconSizePx) {
-                folderChildIconSizePx = mIconSizeSteps.getIconSmallerThan(folderCellWidthPx);
+                folderChildIconSizePx = Math.max(1, Math.min(folderCellWidthPx,
+                        mIconSizeSteps.getIconSmallerThan(folderCellWidthPx)));
             }
 
             // Recalculating padding and cell height

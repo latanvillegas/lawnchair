@@ -51,7 +51,9 @@ class CellContentDimensions(
                 iconSizePx > iconSizeSteps.minimumIconSize()) && cellContentHeight > cellHeightPx
         ) {
             // Step 3. Decrease icon size
-            iconSizePx = iconSizeSteps.getNextLowerIconSize(iconSizePx)
+            if (iconSizePx > iconSizeSteps.minimumIconSize()) {
+                iconSizePx = iconSizeSteps.getNextLowerIconSize(iconSizePx)
+            }
             cellContentHeight = getCellContentHeight()
 
             // Step 4. Decrease label size

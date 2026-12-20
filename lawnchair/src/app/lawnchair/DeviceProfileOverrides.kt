@@ -4,6 +4,7 @@ import android.content.Context
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.util.IconSizeFactor
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.INDEX_DEFAULT
 import com.android.launcher3.InvariantDeviceProfile.INDEX_LANDSCAPE
@@ -121,8 +122,8 @@ class DeviceProfileOverrides @Inject constructor(
             numFolderRows = prefs.folderRows.get(defaultGrid),
             numFolderColumns = prefs2.folderColumns.firstCached(gridOption = defaultGrid),
 
-            iconSizeFactor = prefs2.homeIconSizeFactor.firstCached(),
-            allAppsIconSizeFactor = prefs2.drawerIconSizeFactor.firstCached(),
+            iconSizeFactor = IconSizeFactor.normalize(prefs2.homeIconSizeFactor.firstCached()),
+            allAppsIconSizeFactor = IconSizeFactor.normalize(prefs2.drawerIconSizeFactor.firstCached()),
             allAppsIconTextSizeFactor =
             if (prefs2.showIconLabelsInDrawer.firstCached()) {
                 prefs2.drawerIconLabelSizeFactor.firstCached()

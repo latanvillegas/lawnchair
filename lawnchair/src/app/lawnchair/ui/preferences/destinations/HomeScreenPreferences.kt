@@ -48,6 +48,7 @@ import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
+import app.lawnchair.util.IconSizeFactor
 import app.lawnchair.util.collectAsStateBlocking
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings
@@ -232,7 +233,7 @@ fun HomeScreenPreferences(
                 label = stringResource(id = R.string.icon_sizes),
                 adapter = prefs2.homeIconSizeFactor.getAdapter(),
                 step = 0.1f,
-                valueRange = 0.5F..1.5F,
+                valueRange = IconSizeFactor.range,
                 showAsPercentage = true,
             )
             SwitchPreference(

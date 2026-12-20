@@ -1,0 +1,48 @@
+package com.android.launcher3.util
+
+import android.graphics.Point
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
+import app.lawnchair.util.IconSizeFactor
+import com.android.launcher3.deviceprofile.AllAppsProfile
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@SmallTest
+@RunWith(AndroidJUnit4::class)
+class IconSizeFactorTest {
+    @Test
+    fun scalesThroughFullPreferenceRange() {
+        assertThat(IconSizeFactor.scale(64, 0.5f)).isEqualTo(32)
+        assertThat(IconSizeFactor.scale(64, 1f)).isEqualTo(64)
+        assertThat(IconSizeFactor.scale(64, 1.5f)).isEqualTo(96)
+        assertThat(IconSizeFactor.scale(64, 2f)).isEqualTo(128)
+    }
+
+    @Test
+    fun clampsRestoredInvalidValues() {
+        assertThat(IconSizeFactor.normalize(0f)).isEqualTo(0.5f)
+        assertThat(IconSizeFactor.normalize(3f)).isEqualTo(2f)
+        assertThat(IconSizeFactor.normalize(Float.NaN)).isEqualTo(1f)
+        assertThat(IconSizeFactor.normalize(Float.POSITIVE_INFINITY)).isEqualTo(1f)
+    }
+
+    @Test
+    fun fittingDrawerIconPreservesOtherDimensions() {
+        val profile = AllAppsProfile(Point(4, 4), 160, 128, 14f, 8, 1, 144)
+        assertThat(profile.fitIconWithinColumn(144)).isSameInstanceAs(profile)
+        assertThat(profile.fitIconWithinColumn(100)).isEqualTo(profile.copy(iconSizePx = 100))
+        assertThat(profile.fitIconWithinColumn(0).iconSizePx).isEqualTo(1)
+    }
+
+    @Test
+    fun widerDrawerCanRecoverRequestedSizeAndExpandRow() {
+        val profile = AllAppsProfile(Point(4, 4), 100, 80, 14f, 8, 1, 100)
+        val expanded = profile.fitIconWithinColumn(160, 128)
+        assertThat(expanded.iconSizePx).isEqualTo(128)
+        assertThat(expanded.cellHeightPx).isGreaterThan(128)
+        assertThat(expanded.iconTextSizePx).isEqualTo(profile.iconTextSizePx)
+        assertThat(profile.fitIconWithinColumn(100, 128).iconSizePx).isEqualTo(100)
+    }
+}
