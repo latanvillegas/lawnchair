@@ -207,10 +207,34 @@ android {
         ].collect { proj.file(it) }
     }.flatten().findAll { it.exists() }.toArray()
 
+    def requireReleaseSigning = (project.findProperty("lawnchairRelease")?.toString()?.toBoolean() ?: false) ||
+            (System.getenv("CI") == "true" && System.getenv("GITHUB_REF") == "refs/heads/mainlatan")
     def releaseSigning
     if (lawnchairPreview) {
         // Preview is signed only after assembly, using a fresh key on the signing runner.
         releaseSigning = null
+    } else if (requireReleaseSigning) {
+        def keystorePropsFile = rootProject.file("keystore.properties")
+        if (!keystorePropsFile.exists()) {
+            throw new GradleException("FAIL-CLOSED: keystore.properties is required for mainlatan production release signing.")
+        }
+        def keystoreProperties = new Properties()
+        keystorePropsFile.withInputStream { keystoreProperties.load(it) }
+        def requiredKeys = ['keyAlias', 'keyPassword', 'storeFile', 'storePassword']
+        def missingKeys = requiredKeys.findAll { !keystoreProperties[it]?.toString()?.trim() }
+        if (!missingKeys.isEmpty()) {
+            throw new GradleException("FAIL-CLOSED: keystore.properties is missing required keys: ${missingKeys.join(', ')}")
+        }
+        def storeFileObj = rootProject.file(keystoreProperties['storeFile'])
+        if (!storeFileObj.exists()) {
+            throw new GradleException("FAIL-CLOSED: keystore file not found at ${storeFileObj.absolutePath}")
+        }
+        releaseSigning = signingConfigs.create("release") {
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+            storeFile storeFileObj
+            storePassword keystoreProperties['storePassword']
+        }
     } else {
         try {
             def keystoreProperties = new Properties()

@@ -1,0 +1,225 @@
+name: Mainlatan Stable Release APK
+
+on:
+  push:
+    branches: [mainlatan]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mainlatan-stable-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/mainlatan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Fail-closed signing preflight
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          for var_name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD EXPECTED_CERT_SHA256; do
+            if [[ -z "${!var_name:-}" ]]; then
+              echo "::error::FAIL-CLOSED: Missing required signing secret or variable: $var_name"
+              exit 1
+            fi
+          done
+
+          expected="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::FAIL-CLOSED: RELEASE_CERT_SHA256 is not a valid 64-hex SHA-256 digest"
+            exit 1
+          fi
+
+          ks_path="$RUNNER_TEMP/mainlatan-release.p12"
+          printf '%s' "$KEYSTORE_B64" | tr -d '\n\r ' | base64 --decode > "$ks_path"
+          chmod 600 "$ks_path"
+
+          kt_out="$(keytool -list -v -storetype PKCS12 -keystore "$ks_path" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD)"
+          actual_colon="$(printf '%s\n' "$kt_out" | awk -F'SHA256: ' '/SHA256:/ {print $2; exit}' | tr -d ' \r\n')"
+          actual="$(printf '%s' "$actual_colon" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::FAIL-CLOSED: Keystore certificate SHA-256 ($actual) does not match RELEASE_CERT_SHA256 ($expected)"
+            exit 1
+          fi
+
+          if ! printf '%s\n' "$kt_out" | grep -qE '4,?096-bit RSA key|Subject Public Key Algorithm: 4096-bit RSA'; then
+            echo "::error::FAIL-CLOSED: Production signing key is not RSA 4096-bit"
+            exit 1
+          fi
+
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$ks_path" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$GITHUB_WORKSPACE/keystore.properties"
+          chmod 600 "$GITHUB_WORKSPACE/keystore.properties"
+          echo "Signing preflight PASS (RSA 4096 PKCS12, cert SHA-256 matched)"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          cache-read-only: false
+
+      - name: Locate and verify pinned SDK and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk=""
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk; do
+            if [[ -n "$candidate" && -d "$candidate" ]]; then
+              sdk="$candidate"
+              break
+            fi
+          done
+          [[ -n "$sdk" ]] || { echo "::error::Android SDK root not found"; exit 1; }
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+          tools="$sdk/build-tools/37.0.0"
+          install_packages() {
+            local manager
+            for manager in "$sdk/cmdline-tools/latest/bin/sdkmanager" "$sdk/cmdline-tools/20.0/bin/sdkmanager" "$sdk"/cmdline-tools/*/bin/sdkmanager; do
+              if [[ -x "$manager" ]]; then
+                "$manager" --sdk_root="$sdk" --install "$@"
+                return
+              fi
+            done
+            echo "::error::SDK packages missing and no executable sdkmanager found under $sdk"
+            return 1
+          }
+          if [[ ! -f "$sdk/platforms/android-37.2/android.jar" || ! -x "$tools/aapt2" || ! -x "$tools/zipalign" || ! -x "$tools/apksigner" ]]; then
+            install_packages "platforms;android-37.2" "build-tools;37.0.0"
+          fi
+          test -f "$sdk/platforms/android-37.2/android.jar"
+          test -x "$tools/aapt2"
+          test -x "$tools/zipalign"
+          test -x "$tools/apksigner"
+          echo "Android SDK verified: $sdk (platform 37.2, build-tools 37.0.0)"
+
+      - name: Verify privacy source contracts
+        run: python3 tests/previewUnitTests/privacy_contract_test.py
+
+      - name: Run focused JVM tests and assemble signed release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ./gradlew --no-daemon --no-configuration-cache --console=plain --stacktrace \
+            -PlawnchairRelease=true :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease \
+            | tee "$RUNNER_TEMP/release-gradle.log"
+
+      - name: Verify JVM tests, signature, alignment, and APK metadata
+        shell: bash
+        env:
+          EXPECTED_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          grep -Fx 'OK (11 tests)' "$RUNNER_TEMP/release-gradle.log"
+          echo "JVM tests: 11 passed, 0 failures (JUnitCore)"
+
+          mapfile -t apks < <(find build/outputs/apk/lawnWithQuickstepGithub/release -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          mkdir -p "$RUNNER_TEMP/release-output"
+          apk="$RUNNER_TEMP/release-output/lawnchair-latan-stable.apk"
+          cp "${apks[0]}" "$apk"
+
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/cert-report.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/cert-report.txt"
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/cert-report.txt"
+          grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' "$RUNNER_TEMP/cert-report.txt"
+
+          expected="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
+          mapfile -t certs < <(sed -nE 's/^(Signer #1|V[0-9]+(\.[0-9]+)? Signer:) certificate SHA-256 digest: ([0-9A-Fa-f]{64})$/\3/p' "$RUNNER_TEMP/cert-report.txt" | tr '[:upper:]' '[:lower:]' | sort -u)
+          test "${#certs[@]}" -eq 1
+          actual="${certs[0]}"
+          test "$expected" = "$actual"
+
+          mapfile -t algorithms < <(sed -nE 's/^(Signer #1|V[0-9]+(\.[0-9]+)? Signer:) key algorithm: (.+)$/\3/p' "$RUNNER_TEMP/cert-report.txt" | sort -u)
+          test "${#algorithms[@]}" -eq 1
+          test "${algorithms[0]}" = RSA
+          mapfile -t sizes < <(sed -nE 's/^(Signer #1|V[0-9]+(\.[0-9]+)? Signer:) key size \(bits\): ([0-9]+)$/\3/p' "$RUNNER_TEMP/cert-report.txt" | sort -u)
+          test "${#sizes[@]}" -eq 1
+          test "${sizes[0]}" = 4096
+
+          if grep -qiE 'CN=Android Debug|OU=Android Debug' "$RUNNER_TEMP/cert-report.txt"; then
+            echo "::error::FAIL-CLOSED: APK is signed with a Debug certificate!"
+            exit 1
+          fi
+
+          "$tools/zipalign" -c -P 16 -v 4 "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -E "^package: name='[^']+' versionCode='[0-9]+' versionName='[^']+'" "$RUNNER_TEMP/badging.txt"
+          ! grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"
+
+          pkg_line="$(grep -E "^package: " "$RUNNER_TEMP/badging.txt" | head -n1)"
+
+          python3 - "$apk" <<'PY'
+          import struct, sys, zipfile
+          count = 0
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for name in apk.namelist():
+                  if not name.startswith(("lib/arm64-v8a/", "lib/x86_64/")) or not name.endswith(".so"):
+                      continue
+                  data = apk.read(name)
+                  assert data[:5] == b"\x7fELF\x02", name
+                  endian = "<" if data[5] == 1 else ">"
+                  phoff = struct.unpack_from(endian + "Q", data, 32)[0]
+                  phentsize, phnum = struct.unpack_from(endian + "HH", data, 54)
+                  load_count = 0
+                  for i in range(phnum):
+                      p_type, _, off, vaddr, _, _, _, align = struct.unpack_from(
+                          endian + "IIQQQQQQ", data, phoff + i * phentsize
+                      )
+                      if p_type == 1:
+                          assert align >= 16384 and off % 16384 == vaddr % 16384, (name, align)
+                          load_count += 1
+                  assert load_count, name
+                  count += 1
+                  print("ELF 16 KiB PASS:", name)
+          print(f"ELF 16 KiB verified libraries: {count}")
+          PY
+
+          apk_sha256="$(sha256sum "$apk" | cut -d' ' -f1)"
+          {
+            echo "### Verified Mainlatan Stable Release"
+            echo "APK source commit: $GITHUB_SHA"
+            echo "Package info: $pkg_line"
+            echo "Signer: RSA 4096 PKCS12 (persistent production)"
+            echo "Certificate SHA-256: $actual"
+            echo "APK SHA-256: $apk_sha256"
+            echo "ZIP alignment: 16 KiB PASS"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified stable APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mainlatan-stable-apk
+          path: ${{ runner.temp }}/release-output/lawnchair-latan-stable.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Scrub signing credentials from workspace
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$GITHUB_WORKSPACE/keystore.properties" "$RUNNER_TEMP/mainlatan-release.p12"
