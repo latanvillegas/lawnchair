@@ -15,7 +15,8 @@ class PrivacyContractTest(unittest.TestCase):
         self.assertEqual("false", config.find(".//bool[@name='config_default_live_information_enabled']").text)
         prefs = read("preferences2/PreferenceManager2.kt")
         self.assertNotIn("getRemoteDefault", prefs)
-        self.assertIn("defaultValue = QsbSearchProvider.resolveDefault(context)", prefs)
+        self.assertIn("defaultValue = AppSearch as QsbSearchProvider", prefs)
+        self.assertNotIn("QsbSearchProvider.resolveDefault(context)", prefs)
         self.assertIn("config_default_web_suggestion_provider", prefs)
         request = read("ui/preferences/data/liveinfo/LiveInformationRequest.kt")
         self.assertIn('parsedEndpoint.scheme != "https"', request)
@@ -121,6 +122,62 @@ class PrivacyContractTest(unittest.TestCase):
         self.assertIn("implementation libs.compose.ui.google.fonts", gradle)
         self.assertIn("implementation libs.coil.compose", gradle)
 
+    def test_low_activity_defaults_are_opt_in(self):
+        config = ET.parse(ROOT / "lawnchair/res/values/config.xml")
+        for name in (
+            "config_default_rounded_widgets",
+            "config_default_search_bar_background",
+            "config_default_show_scrollbar",
+            "config_default_show_top_shadow",
+            "config_default_enable_font_selection",
+            "config_default_enable_smartspace",
+            "config_default_show_suggested_apps_at_drawer_top",
+            "config_default_always_use_default_home_page",
+        ):
+            self.assertEqual("false", config.find(f".//bool[@name='{name}']").text, name)
+        self.assertEqual("true", config.find(".//bool[@name='config_default_hide_app_drawer_search_bar']").text)
+        self.assertEqual("disabled", config.find(".//string[@name='config_default_hotseat_mode']").text)
+        prefs = read("preferences/PreferenceManager.kt")
+        self.assertIn('BoolPref("pref_wallpaperScrolling", false)', prefs)
+        self.assertIn('BoolPref("pref_enableWallpaperBlur", false, recreate)', prefs)
+        self.assertIn("FeedbackLevel.NO_FEEDBACK.ordinal,", prefs)
+        self.assertIn('BoolPref("pref_enableGnc", isGestureNavContractCompatible, recreate)', prefs)
+        prefs2 = read("preferences2/PreferenceManager2.kt")
+        for key in ("work_profile_tab_container_background", "enable_global_prediction",
+                    "enable_wallpaper_depth_effect", "show_deck_layout"):
+            self.assertIn(f'key = booleanPreferencesKey(name = "{key}"),\n        defaultValue = false,', prefs2)
+
+    def test_smartspace_providers_pause_when_screen_is_off(self):
+        flow = read("util/FlowUtils.kt")
+        self.assertIn("fun interactiveScreenFlow(context: Context): Flow<Boolean>", flow)
+        self.assertIn("powerManager?.isInteractive == true", flow)
+        self.assertIn("addAction(Intent.ACTION_SCREEN_OFF)", flow)
+        self.assertIn("addAction(Intent.ACTION_SCREEN_ON)", flow)
+        self.assertIn("awaitClose { appContext.unregisterReceiver(receiver) }", flow)
+        provider = read("smartspace/provider/SmartspaceProvider.kt")
+        self.assertIn("interactiveScreenFlow(context)", provider)
+        self.assertIn(".flatMapLatest { interactive ->", provider)
+        self.assertIn("emptyFlow()", provider)
+        self.assertIn("SharingStarted.WhileSubscribed()", provider)
+        self.assertIn("scope.cancel()", provider)
+        self.assertIn("val dataSources by lazy", provider)
+        host = read("HeadlessWidgetsManager.kt")
+        self.assertIn("interactiveScreenFlow(context)", host)
+        self.assertIn(".onEach(::updateListening)", host)
+        self.assertIn("host.stopListening()", host)
+        self.assertIn("updateListening(false)", host)
+
+    def test_smartspace_clock_pauses_and_ticks_by_minute(self):
+        clock = read("smartspace/IcuDateTextView.kt")
+        self.assertIn("powerManager?.isInteractive == true", clock)
+        self.assertIn("if (!canUpdateTime()) return", clock)
+        self.assertIn("60_000L - System.currentTimeMillis() % 60_000L", clock)
+        self.assertIn("Intent.ACTION_SCREEN_OFF", clock)
+        self.assertIn("Intent.ACTION_SCREEN_ON", clock)
+        self.assertIn("handler?.removeCallbacks(ticker)", clock)
+        self.assertIn("override fun onDetachedFromWindow()", clock)
+        self.assertNotIn("uptimeMillis + (1000", clock)
+
     def test_localized_settings_and_index(self):
         names = {"privacy_network_title", "privacy_web_suggestions", "privacy_crash_upload",
                  "privacy_live_information_description", "privacy_web_suggestions_description",
@@ -131,8 +188,76 @@ class PrivacyContractTest(unittest.TestCase):
             for name in names:
                 self.assertEqual(1, actual.count(name), (directory, name))
         index = read("ui/preferences/destinations/SettingsSearchIndex.kt")
-        for name in ("privacy_network_title", "privacy_web_suggestions", "privacy_crash_upload"):
+        for name in ("privacy_network_title", "privacy_crash_upload"):
             self.assertIn("R.string." + name, index)
+        self.assertNotIn("R.string.privacy_web_suggestions", index)
+
+class FeaturePruningContract(unittest.TestCase):
+    def test_preferences_cannot_be_restored_as_enabled(self):
+        prefs = read("preferences2/PreferenceManager2.kt")
+        for key, expected in {
+            "pref_show_hotseat": "false", "enable_smartspace": "false",
+            "hide_app_drawer_search_bar": "true", "enable_global_prediction": "false",
+            "show_suggested_apps_at_drawer_top": "false", "auto_show_keyboard_in_drawer": "false",
+            "enable_wallpaper_depth_effect": "false",
+        }.items():
+            block = prefs.split(f'name = "{key}"', 1)[1].split("\n    )", 1)[0]
+            self.assertIn(f"parse = {{ _: Boolean -> {expected} }}", block)
+            self.assertIn(f"save = {{ _: Boolean -> {expected} }}", block)
+        self.assertIn('BoolPref("pref_wallpaperScrolling", false).fixedValue()', read("preferences/PreferenceManager.kt"))
+
+    def test_search_no_engine_or_keyboard(self):
+        delegate = read("search/LawnchairSearchUiDelegate.kt")
+        self.assertIn("DisabledSearchView(appsView.context)", delegate)
+        self.assertNotIn("LawnchairSearchAdapterProvider", delegate)
+        view = read("search/DisabledSearchView.kt")
+        self.assertIn("visibility = GONE", view)
+        self.assertIn("getEditText(): ExtendedEditText? = null", view)
+        self.assertNotIn("SearchBarStateHandler(this)", read("LawnchairLauncher.kt"))
+        for handler in ("OpenSearchGestureHandler.kt", "OpenAppSearchGestureHandler.kt"):
+            self.assertIn("launcher.animateToAllApps()", read("gestures/handlers/" + handler))
+            self.assertNotIn("showKeyboard()", read("gestures/handlers/" + handler))
+
+    def test_widget_hosts_and_entry_points_disabled(self):
+        self.assertIn("WIDGETS_ENABLED = false", read("PrunedFeatures.java"))
+        for path in (
+            "src/com/android/launcher3/widget/LauncherWidgetHolder.java",
+            "src/com/android/launcher3/model/WidgetsModel.java",
+            "quickstep/src/com/android/launcher3/uioverrides/QuickstepWidgetHolder.java",
+            "quickstep/src/com/android/launcher3/uioverrides/QuickstepAppWidgetHostProvider.kt",
+        ):
+            self.assertIn("PrunedFeatures", (ROOT / path).read_text())
+        manifest = (ROOT / "AndroidManifest-common.xml").read_text()
+        self.assertNotIn("CONFIRM_PIN_APPWIDGET", manifest)
+        self.assertIn("CONFIRM_PIN_SHORTCUT", manifest)
+        self.assertNotIn("APPWIDGET_HOST_RESTORED", manifest)
+        manifest = (ROOT / "lawnchair/AndroidManifest.xml").read_text()
+        self.assertNotIn("SmartspaceAppWidgetProvider", manifest)
+        loader = (ROOT / "src/com/android/launcher3/model/WorkspaceItemProcessor.kt").read_text()
+        self.assertIn("Favorites.ITEM_TYPE_CUSTOM_APPWIDGET -> Unit", loader)
+        self.assertIn('filterNot { it.identifier == "widgets" }', read("ui/popup/LauncherOptionsPopup.kt"))
+        self.assertIn("if (!PrunedFeatures.WIDGETS_ENABLED) return emptyFlow()", read("HeadlessWidgetsManager.kt"))
+
+    def test_predictions_are_empty_and_not_registered(self):
+        delegate = read("predictions/LawnchairModelDelegate.kt")
+        self.assertIn("PredictedContainerInfo(state.containerId, emptyList())", delegate)
+        self.assertIn("override fun recreatePredictors() = Unit", delegate)
+        self.assertNotIn("LawnchairAppPredictor(context)", delegate)
+        parent = (ROOT / "quickstep/src/com/android/launcher3/model/QuickstepModelDelegate.java").read_text()
+        self.assertNotIn("LOGS_CONSUMER.add(mAppEventProducer)", parent)
+
+    def test_removed_features_not_in_settings(self):
+        dashboard = read("ui/preferences/destinations/PreferencesDashboard.kt")
+        for route in ("onNavigate(Dock)", "onNavigate(Smartspace)", "onNavigate(Search())"):
+            self.assertNotIn(route, dashboard)
+        index = read("ui/preferences/destinations/SettingsSearchIndex.kt")
+        for label in ("R.string.dock_label", "R.string.dock_icons", "R.string.smartspace_widget",
+                      "R.string.global_predictions_label", "R.string.search_bar_settings",
+                      "R.string.force_rounded_widgets", "R.string.wallpaper_depth_effect_label"):
+            self.assertNotIn(label, index)
+        self.assertIn("onNavigate(HomeScreen)", dashboard)
+        self.assertIn("onNavigate(AppDrawer)", dashboard)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

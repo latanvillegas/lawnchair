@@ -6,7 +6,6 @@ import app.lawnchair.ui.preferences.navigation.About
 import app.lawnchair.ui.preferences.navigation.AppDrawer
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.BackupAndRestore
-import app.lawnchair.ui.preferences.navigation.Dock
 import app.lawnchair.ui.preferences.navigation.ExperimentalFeatures
 import app.lawnchair.ui.preferences.navigation.Folders
 import app.lawnchair.ui.preferences.navigation.General
@@ -18,12 +17,9 @@ import app.lawnchair.ui.preferences.navigation.Gestures
 import app.lawnchair.ui.preferences.navigation.HomeScreen
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
 import app.lawnchair.ui.preferences.navigation.HomeScreenPopupEditor
-import app.lawnchair.ui.preferences.navigation.Predictions
 import app.lawnchair.ui.preferences.navigation.PreferenceRootRoute
 import app.lawnchair.ui.preferences.navigation.PreferenceRoute
 import app.lawnchair.ui.preferences.navigation.Quickstep
-import app.lawnchair.ui.preferences.navigation.Search
-import app.lawnchair.ui.preferences.navigation.Smartspace
 import com.android.launcher3.R
 import app.lawnchair.util.SettingsSearchMatcher
 
@@ -95,8 +91,6 @@ object SettingsSearchIndex {
             R.string.minus_one_enable,
             R.string.app_closing_animation,
             R.string.wallpaper,
-            R.string.wallpaper_scrolling_label,
-            R.string.wallpaper_depth_effect_label,
             R.string.show_sys_ui_scrim,
             R.string.horizontal_padding_label,
             R.string.vertical_padding_label,
@@ -109,11 +103,6 @@ object SettingsSearchIndex {
             R.string.show_labels,
             R.string.label_size,
             R.string.reset_custom_icons,
-            R.string.force_rounded_widgets,
-            R.string.allow_widget_overlap,
-            R.string.widget_unlimited_size_label,
-            R.string.force_widget_resize_label,
-            R.string.widget_padding_label,
             R.string.home_screen_text_color,
             R.string.workspace_background_title,
             R.string.workspace_background_color,
@@ -134,47 +123,12 @@ object SettingsSearchIndex {
             R.string.label_shadow,
             R.string.reset_icon_appearance,
         )
-        addSection(
-            Dock,
-            R.string.dock_label,
-            R.string.dock_label,
-            R.string.show_hotseat_title,
-            R.string.hotseat_background,
-            R.string.show_labels,
-            R.string.hotseat_bg_corner_radius,
-            R.string.hotseat_bg_alpha,
-            R.string.hotseat_bg_horizontal_inset_left,
-            R.string.hotseat_bg_horizontal_inset_right,
-            R.string.hotseat_bg_vertical_inset_top,
-            R.string.hotseat_bg_vertical_inset_bottom,
-            R.string.dock_icons,
-            R.string.dock_rows,
-            R.string.dock_pages,
-            R.string.hotseat_bottom_space_label,
-            R.string.page_indicator_height,
-            R.string.preview_label,
-            R.string.icon_appearance,
-            R.string.icon_brightness,
-            R.string.icon_saturation,
-            R.string.icon_contrast,
-            R.string.icon_opacity,
-            R.string.label_appearance,
-            R.string.label_brightness,
-            R.string.label_opacity,
-            R.string.label_spacing,
-            R.string.label_weight,
-            R.string.label_shadow,
-            R.string.reset_icon_appearance,
-            R.string.hotseat_bg_color_label,
-            R.string.search_bar_settings,
-        )
         if (showDrawer) addSection(
             AppDrawer,
             R.string.app_drawer_label,
             R.string.app_drawer_label,
             R.string.background_opacity,
             R.string.work_profile_tab_container_background_label,
-            R.string.pref_all_apps_search_bar_background,
             R.string.app_drawer_columns,
             R.string.row_height_label,
             R.string.app_drawer_indent_label,
@@ -200,7 +154,6 @@ object SettingsSearchIndex {
             R.string.app_drawer_bg_color_label,
             R.string.work_profile_tab_background_label,
             R.string.drawer_label_color,
-            R.string.search_bar_settings,
         )
         addSection(
             Folders,
@@ -239,23 +192,6 @@ object SettingsSearchIndex {
             R.string.gesture_home_tap,
             R.string.gesture_back_tap,
             R.string.sleep_mode_label,
-        )
-        addSection(
-            Smartspace,
-            R.string.smartspace_widget,
-            R.string.smartspace_widget,
-            R.string.smartspace_widget_toggle_label,
-            R.string.what_to_show,
-            R.string.smartspace_mode_label,
-            R.string.preview_label,
-            R.string.smartspace_date_and_time,
-            R.string.smartspace_date,
-            R.string.smartspace_time,
-            R.string.smartspace_time_format,
-            R.string.smartspace_calendar,
-            R.string.smartspacer_settings,
-            R.string.maximum_number_of_targets,
-            R.string.open_smartspacer_settings,
         )
         if (showRecents) addSection(
             Quickstep,
@@ -337,7 +273,6 @@ object SettingsSearchIndex {
             R.string.when_folded_label,
             R.string.columns,
             R.string.rows,
-            R.string.dock_icons,
             R.string.when_unfolded_label,
             destination = HomeScreenGrid,
         )
@@ -354,47 +289,6 @@ object SettingsSearchIndex {
             R.string.app_drawer_label,
             R.string.hidden_apps_label,
             destination = AppDrawerHiddenApps,
-        )
-        if (showDrawer) addSection(
-            AppDrawer,
-            R.string.app_drawer_label,
-            R.string.suggestion_pref_screen_title,
-            R.string.global_predictions_label,
-            R.string.app_predictions_label,
-            R.string.prediction_mode_label,
-            R.string.prediction_weighted_usage_stats_label,
-            R.string.dismissed_prediction_apps_label,
-            destination = Predictions,
-        )
-        addSection(
-            Search(), R.string.search_bar_label,
-            R.string.search_bar_label,
-            R.string.search_provider,
-            R.string.search_bar_settings,
-            R.string.apply_accent_color_label,
-            R.string.corner_radius_label,
-            R.string.qsb_hotseat_background_transparency,
-            R.string.qsb_hotseat_stroke_width,
-            R.string.hotseat_mode_label,
-        )
-        if (showDrawer) addSection(
-            Search(SearchRoute.DRAWER_SEARCH), R.string.app_drawer_label,
-            R.string.search_bar_settings,
-            R.string.show_app_search_bar,
-            R.string.pref_search_auto_show_keyboard,
-            R.string.allapps_match_qsb_style_label,
-            R.string.show_search_result_types,
-            R.string.search_pref_result_apps_and_shortcuts_title,
-            R.string.search_pref_result_shortcuts_title,
-            R.string.search_pref_result_people_title,
-            R.string.search_pref_result_tips_title,
-            R.string.search_pref_result_settings_title,
-            R.string.app_search_algorithm,
-            R.string.search_pref_result_web_title,
-            R.string.privacy_web_suggestions,
-            R.string.search_pref_result_files_title,
-            R.string.search_pref_result_history_title,
-            R.string.all_apps_search_result_calculator,
         )
         addSection(About, R.string.about_label, R.string.about_label)
     }.distinct()

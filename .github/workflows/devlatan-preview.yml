@@ -2,7 +2,7 @@ name: Devlatan Preview APK
 
 # Trigger once when this workflow is introduced/updated on this exact branch.
 # A normal source push does not implicitly start another Preview.
-# Preview checkpoint: consolidated cleanup based on 5664560.
+# Preview checkpoint: feature pruning based on 1cc3757.
 on:
   push:
     branches: [devlatan]

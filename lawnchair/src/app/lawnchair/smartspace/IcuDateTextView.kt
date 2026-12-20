@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.icu.text.DateFormat
 import android.icu.text.DisplayContext
-import android.os.SystemClock
+import android.os.PowerManager
 import android.text.format.DateFormat.is24HourFormat
 import android.util.AttributeSet
 import app.lawnchair.preferences2.PreferenceManager2
@@ -32,6 +32,11 @@ class IcuDateTextView @JvmOverloads constructor(
     private lateinit var dateTimeOptions: DateTimeOptions
     private var formatterFunction: FormatterFunction? = null
     private val ticker = this::onTimeTick
+    private val powerManager = context.getSystemService(PowerManager::class.java)
+    private var aggregatedVisible = false
+
+    private fun canUpdateTime() = aggregatedVisible &&
+        isShown && powerManager?.isInteractive == true && ::dateTimeOptions.isInitialized
 
     init {
         repeatOnAttached {
@@ -41,20 +46,22 @@ class IcuDateTextView @JvmOverloads constructor(
                 .subscribeBlocking(this) {
                     calendar = it.first
                     dateTimeOptions = it.second
-                    onTimeChanged(true)
+                    restartTicker(updateFormatter = true)
                 }
 
             val intentFilter = IntentFilter()
             intentFilter.addAction(Intent.ACTION_TIME_CHANGED)
             intentFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            intentFilter.addAction(Intent.ACTION_SCREEN_ON)
+            intentFilter.addAction(Intent.ACTION_SCREEN_OFF)
             broadcastReceiverFlow(context, intentFilter)
-                .onEach { onTimeChanged(it.action != Intent.ACTION_TIME_TICK) }
+                .onEach { restartTicker(updateFormatter = true) }
                 .launchIn(this)
         }
     }
 
     private fun onTimeChanged(updateFormatter: Boolean) {
-        if (isShown) {
+        if (canUpdateTime()) {
             val timeText = getTimeText(updateFormatter)
             if (text != timeText) {
                 textAlignment = if (shouldAlignToTextEnd()) TEXT_ALIGNMENT_TEXT_END else TEXT_ALIGNMENT_TEXT_START
@@ -163,17 +170,28 @@ class IcuDateTextView @JvmOverloads constructor(
     }
 
     private fun onTimeTick() {
+        if (!canUpdateTime()) return
         onTimeChanged(false)
-        val uptimeMillis: Long = SystemClock.uptimeMillis()
-        handler?.postAtTime(ticker, uptimeMillis + (1000 - uptimeMillis % 1000))
+        // All supported formats show time only to the minute (or date only).
+        handler?.postDelayed(ticker, 60_000L - System.currentTimeMillis() % 60_000L)
+    }
+
+    private fun restartTicker(updateFormatter: Boolean) {
+        handler?.removeCallbacks(ticker)
+        if (updateFormatter) formatterFunction = null
+        if (canUpdateTime()) onTimeTick()
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
+        aggregatedVisible = isVisible
+        restartTicker(updateFormatter = true)
+    }
+
+    override fun onDetachedFromWindow() {
+        aggregatedVisible = false
         handler?.removeCallbacks(ticker)
-        if (isVisible) {
-            ticker()
-        }
+        super.onDetachedFromWindow()
     }
 }
 

@@ -10,7 +10,6 @@ import com.android.launcher3.Launcher
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
-import com.android.launcher3.popup.SystemShortcut
 import com.android.launcher3.views.OptionsPopupView.OptionItem
 import com.patrykmichalik.opto.core.setBlocking
 import kotlinx.coroutines.flow.first
@@ -21,7 +20,6 @@ object LauncherOptionsPopup {
         LauncherOptionPopupItem("lock", false),
         LauncherOptionPopupItem("edit_mode", false),
         LauncherOptionPopupItem("wallpaper", true),
-        LauncherOptionPopupItem("widgets", true),
         LauncherOptionPopupItem("all_apps", true),
         LauncherOptionPopupItem("home_settings", true),
         LauncherOptionPopupItem("sys_settings", false),
@@ -108,13 +106,6 @@ object LauncherOptionsPopup {
                 LauncherEvent.IGNORE,
                 onStartWallpaperPicker,
             ),
-            "widgets" to OptionItem(
-                launcher,
-                R.string.widget_button_text,
-                SystemShortcut.Widgets.getDrawableId(),
-                LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS,
-                onStartWidgetsMenu,
-            ),
             "enterAllApps" to OptionItem(
                 launcher,
                 R.string.all_apps_button_label,
@@ -145,7 +136,7 @@ object LauncherOptionsPopup {
             }
             .filter {
                 if (lockHomeScreen) {
-                    it.identifier != "edit_mode" && it.identifier != "widgets"
+                    it.identifier != "edit_mode"
                 } else {
                     true
                 }
@@ -193,10 +184,6 @@ object LauncherOptionsPopup {
                 icon = R.drawable.ic_palette,
             )
 
-            "widgets" -> LauncherOptionMetadata(
-                label = R.string.widget_button_text,
-                icon = SystemShortcut.Widgets.getDrawableId(),
-            )
 
             "all_apps" -> LauncherOptionMetadata(
                 label = R.string.all_apps_button_label,
@@ -263,7 +250,7 @@ fun String.toLauncherOptions(): List<LauncherOptionPopupItem> {
             else -> item to true // Default to enabled if no prefix
         }
         LauncherOptionPopupItem(identifier, isEnabled)
-    }
+    }.filterNot { it.identifier == "widgets" }
 }
 
 fun List<LauncherOptionPopupItem>.toOptionOrderString(): String {

@@ -23,15 +23,11 @@ import app.lawnchair.ui.preferences.about.About
 import app.lawnchair.ui.preferences.about.acknowledgements.Acknowledgements
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreferenceModelList
 import app.lawnchair.ui.preferences.components.colorpreference.ColorSelection
-import app.lawnchair.ui.preferences.components.search.SearchProviderId
-import app.lawnchair.ui.preferences.components.search.SearchProviderPreferenceScreen
 import app.lawnchair.ui.preferences.destinations.AppDrawerFoldersPreference
 import app.lawnchair.ui.preferences.destinations.AppDrawerPreferences
 import app.lawnchair.ui.preferences.destinations.BackupAndRestorePreference
 import app.lawnchair.ui.preferences.destinations.CustomIconShapePreference
 import app.lawnchair.ui.preferences.destinations.DebugMenuPreferences
-import app.lawnchair.ui.preferences.destinations.DismissedPredictionAppsPreferences
-import app.lawnchair.ui.preferences.destinations.DockPreferences
 import app.lawnchair.ui.preferences.destinations.DummyPreference
 import app.lawnchair.ui.preferences.destinations.ExperimentalFeaturesPreferences
 import app.lawnchair.ui.preferences.destinations.FeatureFlagsPreference
@@ -45,15 +41,11 @@ import app.lawnchair.ui.preferences.destinations.HomeScreenPreferences
 import app.lawnchair.ui.preferences.destinations.IconPickerPreference
 import app.lawnchair.ui.preferences.destinations.LauncherPopupPreference
 import app.lawnchair.ui.preferences.destinations.PickAppForGesture
-import app.lawnchair.ui.preferences.destinations.PredictionsPreferences
 import app.lawnchair.ui.preferences.destinations.PreferencesDashboard
 import app.lawnchair.ui.preferences.destinations.QuickstepPreferences
-import app.lawnchair.ui.preferences.destinations.SearchPreferences
-import app.lawnchair.ui.preferences.destinations.SearchProviderPreferences
 import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
 import app.lawnchair.ui.preferences.destinations.ShapePreference
-import app.lawnchair.ui.preferences.destinations.SmartspacePreferences
 import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
 import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
@@ -150,17 +142,11 @@ fun PreferenceNavigation(
             deepLinks = getDeepLink(HomeScreenPopupEditor),
         ) { LauncherPopupPreference() }
 
-        composable<Dock>(
-            deepLinks = getDeepLink(Dock),
-        ) { DockPreferences() }
-        composable<DockSearchProvider>(
-            deepLinks = getDeepLink(DockSearchProvider),
-        ) { SearchProviderPreferences() }
+        composable<Dock> { HomeScreenPreferences() }
+        composable<DockSearchProvider> { HomeScreenPreferences() }
 
-        composable<Smartspace>(
-            deepLinks = getDeepLink(Smartspace),
-        ) { SmartspacePreferences(fromWidget = false) }
-        composable<SmartspaceWidget> { SmartspacePreferences(fromWidget = true) }
+        composable<Smartspace> { HomeScreenPreferences() }
+        composable<SmartspaceWidget> { HomeScreenPreferences() }
 
         composable<AppDrawer>(
             deepLinks = getDeepLink(AppDrawer),
@@ -177,18 +163,8 @@ fun PreferenceNavigation(
             deepLinks = getDeepLink(AppDrawerFolder),
         ) { AppDrawerFoldersPreference() }
 
-        composable<Search>(
-            deepLinks = getDeepLink(Search()),
-        ) { backStackEntry ->
-            val route: Search = backStackEntry.toRoute()
-            SearchPreferences(currentTab = route.selectedId)
-        }
-        composable<SearchProviderPreference>(
-            deepLinks = getDeepLink(SearchProviderPreference(SearchProviderId.entries.first())),
-        ) { backStackEntry ->
-            val route: SearchProviderPreference = backStackEntry.toRoute()
-            SearchProviderPreferenceScreen(route.id)
-        }
+        composable<Search> { AppDrawerPreferences() }
+        composable<SearchProviderPreference> { AppDrawerPreferences() }
 
         composable<Folders>(
             deepLinks = getDeepLink(Folders),
@@ -230,10 +206,8 @@ fun PreferenceNavigation(
         composable<ExperimentalFeatures>(
             deepLinks = getDeepLink(ExperimentalFeatures),
         ) { ExperimentalFeaturesPreferences() }
-        composable<Predictions>(
-            deepLinks = getDeepLink(Predictions),
-        ) { PredictionsPreferences() }
-        composable<DismissedPredictionApps> { DismissedPredictionAppsPreferences() }
+        composable<Predictions> { AppDrawerPreferences() }
+        composable<DismissedPredictionApps> { AppDrawerPreferences() }
         composable<ColorSelection> { backStackEntry ->
             val screen: ColorSelection = backStackEntry.toRoute()
             val modelList = ColorPreferenceModelList.INSTANCE.get(LocalContext.current)

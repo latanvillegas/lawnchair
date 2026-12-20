@@ -33,12 +33,14 @@ import app.lawnchair.font.FontCache
 import app.lawnchair.gestures.config.GestureHandlerConfig
 import app.lawnchair.gestures.handlers.SleepMode
 import app.lawnchair.gestures.type.GestureType
+import app.lawnchair.hotseat.DisabledHotseat
 import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.IconShapeManager
 import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
+import app.lawnchair.qsb.providers.AppSearch
 import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
@@ -139,9 +141,9 @@ class PreferenceManager2 @Inject constructor(
 
     val hotseatMode = preference(
         key = stringPreferencesKey("hotseat_mode"),
-        defaultValue = HotseatMode.fromString(context.getString(R.string.config_default_hotseat_mode)),
-        parse = { HotseatMode.fromString(it) },
-        save = { it.toString() },
+        defaultValue = DisabledHotseat as HotseatMode,
+        parse = { DisabledHotseat },
+        save = { DisabledHotseat.toString() },
     )
 
     val iconShape = preference(
@@ -269,7 +271,7 @@ class PreferenceManager2 @Inject constructor(
 
     val workProfileTabContainerBackground = preference(
         key = booleanPreferencesKey(name = "work_profile_tab_container_background"),
-        defaultValue = true,
+        defaultValue = false,
         onSet = { reloadHelper.recreate() },
     )
 
@@ -310,14 +312,16 @@ class PreferenceManager2 @Inject constructor(
 
     val isHotseatEnabled = preference(
         key = booleanPreferencesKey(name = "pref_show_hotseat"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_show_hotseat),
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val hotseatQsbProvider = preference(
         key = stringPreferencesKey(name = "dock_search_bar_provider"),
-        defaultValue = QsbSearchProvider.resolveDefault(context),
-        parse = { QsbSearchProvider.fromId(it) },
-        save = { it.id },
+        defaultValue = AppSearch as QsbSearchProvider,
+        parse = { AppSearch },
+        save = { AppSearch.id },
     )
 
     val hotseatQsbForceWebsite = preference(
@@ -410,7 +414,9 @@ class PreferenceManager2 @Inject constructor(
 
     val enableGlobalPrediction = preference(
         key = booleanPreferencesKey(name = "enable_global_prediction"),
-        defaultValue = true,
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val predictionMode = preference(
@@ -451,7 +457,9 @@ class PreferenceManager2 @Inject constructor(
 
     val hideAppDrawerSearchBar = preference(
         key = booleanPreferencesKey(name = "hide_app_drawer_search_bar"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_hide_app_drawer_search_bar),
+        defaultValue = true,
+        parse = { _: Boolean -> true },
+        save = { _: Boolean -> true },
         onSet = { reloadHelper.recreate() },
     )
 
@@ -474,7 +482,9 @@ class PreferenceManager2 @Inject constructor(
 
     val showSuggestedAppsInDrawer = preference(
         key = booleanPreferencesKey(name = "show_suggested_apps_at_drawer_top"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_show_suggested_apps_at_drawer_top),
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
         onSet = { reloadHelper.recreate() },
     )
 
@@ -491,7 +501,9 @@ class PreferenceManager2 @Inject constructor(
 
     val autoShowKeyboardInDrawer = preference(
         key = booleanPreferencesKey(name = "auto_show_keyboard_in_drawer"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_auto_show_keyboard_in_drawer),
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
     )
 
     val workspaceBackgroundColor = preference(
@@ -770,7 +782,9 @@ class PreferenceManager2 @Inject constructor(
 
     val enableSmartspace = preference(
         key = booleanPreferencesKey(name = "enable_smartspace"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_enable_smartspace),
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
         onSet = { reloadHelper.restart() },
     )
 
@@ -890,7 +904,9 @@ class PreferenceManager2 @Inject constructor(
 
     val wallpaperDepthEffect = preference(
         key = booleanPreferencesKey(name = "enable_wallpaper_depth_effect"),
-        defaultValue = true,
+        defaultValue = false,
+        parse = { _: Boolean -> false },
+        save = { _: Boolean -> false },
         onSet = { reloadHelper.recreate() },
     )
 
@@ -993,33 +1009,6 @@ class PreferenceManager2 @Inject constructor(
                 L3ThemeManager.INSTANCE.get(context)
                 LauncherAppState.getInstance(context).model.reloadIfActive()
             }
-            .launchIn(scope)
-
-        hotseatMode.get()
-            .drop(1)
-            .distinctUntilChanged()
-            .onEach { reloadHelper.restart() }
-            .launchIn(scope)
-
-        isHotseatEnabled.get()
-            .drop(1)
-            .distinctUntilChanged()
-            .onEach {
-                reloadHelper.recreate()
-                reloadHelper.reloadGrid()
-            }
-            .launchIn(scope)
-
-        hotseatQsbProvider.get()
-            .drop(1)
-            .distinctUntilChanged()
-            .onEach { reloadHelper.recreate() }
-            .launchIn(scope)
-
-        enableLabelInDock.get()
-            .drop(1)
-            .distinctUntilChanged()
-            .onEach { reloadHelper.reloadGrid() }
             .launchIn(scope)
     }
 

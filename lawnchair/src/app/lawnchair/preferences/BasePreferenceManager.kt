@@ -167,12 +167,19 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
         primaryListener: ChangeListener? = null,
     ) : BasePref<Boolean>(key, primaryListener) {
         private var currentValue = false
+        private var fixed = false
+
+        fun fixedValue(): BoolPref {
+            fixed = true
+            return this
+        }
 
         init {
             prefsMap[key] = this
         }
 
         override fun get(): Boolean {
+            if (fixed) return defaultValue
             if (!loaded) {
                 currentValue = sp.getBoolean(key, defaultValue)
                 loaded = true
@@ -181,6 +188,7 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
         }
 
         override fun set(newValue: Boolean) {
+            if (fixed) return
             currentValue = newValue
             editSp { putBoolean(key, newValue) }
         }

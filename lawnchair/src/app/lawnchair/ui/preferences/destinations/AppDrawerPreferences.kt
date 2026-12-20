@@ -52,7 +52,6 @@ import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
-import app.lawnchair.ui.preferences.navigation.Predictions
 import app.lawnchair.util.IconSizeFactor
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
@@ -90,11 +89,6 @@ fun AppDrawerPreferences(
                 destination = AppDrawerHiddenApps,
                 subtitle = resources.getQuantityString(R.plurals.apps_count, hiddenApps.size, hiddenApps.size),
             )
-            SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
-            NavigationActionPreference(
-                label = stringResource(R.string.suggestion_pref_screen_title),
-                destination = Predictions,
-            )
             AppDrawerHapticFeedbackPreference()
         }
         PreferenceGroup(heading = stringResource(R.string.style)) {
@@ -110,10 +104,6 @@ fun AppDrawerPreferences(
             SwitchPreference(
                 label = stringResource(id = R.string.work_profile_tab_container_background_label),
                 adapter = prefs2.workProfileTabContainerBackground.getAdapter(),
-            )
-            SwitchPreference(
-                label = stringResource(id = R.string.pref_all_apps_search_bar_background),
-                adapter = prefs2.appDrawerSearchBarBackground.getAdapter(),
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {

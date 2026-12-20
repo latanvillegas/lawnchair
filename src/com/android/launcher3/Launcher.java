@@ -98,7 +98,6 @@ import static com.android.launcher3.model.ItemInstallQueue.FLAG_DRAG_AND_DROP;
 import static com.android.launcher3.popup.SystemShortcut.APP_INFO;
 import static com.android.launcher3.popup.SystemShortcut.INSTALL;
 import static com.android.launcher3.popup.SystemShortcut.REMOVE;
-import static com.android.launcher3.popup.SystemShortcut.WIDGETS;
 import static com.android.launcher3.states.RotationHelper.REQUEST_LOCK;
 import static com.android.launcher3.states.RotationHelper.REQUEST_NONE;
 import static com.android.launcher3.testing.shared.TestProtocol.LAUNCHER_ACTIVITY_STOPPED_MESSAGE;
@@ -472,7 +471,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         updateDisallowBack();
 
         mAppWidgetHolder.startListening();
-        mAppWidgetHolder.addProviderChangeListener(() -> refreshAndBindWidgetsForPackageUser(null));
         mItemInflater = new ItemInflater<>(this, mAppWidgetHolder, getItemOnClickListener(),
                 mFocusHandler, new CellLayout(mWorkspace.getContext(), mWorkspace));
 
@@ -1294,7 +1292,7 @@ public class Launcher extends StatefulActivity<LauncherState>
 
         SparseArray<Parcelable> widgetsState =
                 savedState.getSparseParcelableArray(RUNTIME_STATE_WIDGET_PANEL);
-        if (widgetsState != null) {
+        if (widgetsState != null && app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) {
             WidgetsFullSheet.show(this, false).restoreHierarchyState(widgetsState);
         }
     }
@@ -2301,6 +2299,7 @@ public class Launcher extends StatefulActivity<LauncherState>
      * Add the views for a widget to the workspace.
      */
     public void bindAppWidget(LauncherAppWidgetInfo item) {
+        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) return;
         View view = mItemInflater.inflateItem(item);
         if (view != null) {
             mWorkspace.addInScreen(view, item);
@@ -3006,9 +3005,9 @@ public class Launcher extends StatefulActivity<LauncherState>
     public Stream<SystemShortcut.Factory> getSupportedShortcuts(int container) {
         if (enableLongPressRemoveShortcut()
                 && (container == CONTAINER_DESKTOP || container == CONTAINER_HOTSEAT)) {
-            return Stream.of(APP_INFO, WIDGETS, INSTALL, REMOVE);
+            return Stream.of(APP_INFO, INSTALL, REMOVE);
         }
-        return Stream.of(APP_INFO, WIDGETS, INSTALL);
+        return Stream.of(APP_INFO, INSTALL);
     }
 
     /**
@@ -3028,6 +3027,7 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     /** Opens the widget picker UI. Returns true if opened. */
     public boolean openWidgetPicker() {
+        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) return false;
         if (getPackageManager().isSafeMode()) {
             Toast.makeText(this, R.string.safemode_widget_error, Toast.LENGTH_SHORT).show();
             return false;
@@ -3047,6 +3047,7 @@ public class Launcher extends StatefulActivity<LauncherState>
     /** Returns WidgetsFullSheet that was opened, or null if nothing was opened. */
     @VisibleForTesting
     public WidgetsFullSheet openWidgetsFullSheet() {
+        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) return null;
         AbstractFloatingView floatingView = AbstractFloatingView.getTopOpenViewWithType(
                 this, TYPE_WIDGETS_FULL_SHEET);
         if (floatingView != null) {

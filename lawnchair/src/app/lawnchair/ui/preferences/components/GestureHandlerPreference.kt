@@ -65,6 +65,7 @@ fun GestureHandlerPreference(
 
     val newOptions =
         filterGestureHandlerOptions(deckLayoutEnabled = prefs2.deckLayout.getAdapter().state.value)
+            .filterNot { it == GestureHandlerOption.OpenSearch || it == GestureHandlerOption.OpenAppSearch }
 
     PreferenceTemplate(
         title = { Text(text = label) },

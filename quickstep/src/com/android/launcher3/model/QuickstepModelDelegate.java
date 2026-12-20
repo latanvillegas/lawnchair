@@ -109,7 +109,6 @@ public class QuickstepModelDelegate extends ModelDelegate {
     private final InvariantDeviceProfile mIDP;
     private final UserCache mUserCache;
     private final PredictedItemFactory.Factory mItemParserFactory;
-    private final AppEventProducer mAppEventProducer;
 
     private final Object mStatsManager;
 
@@ -128,8 +127,6 @@ public class QuickstepModelDelegate extends ModelDelegate {
         mUserCache = userCache;
         mItemParserFactory = itemParserFactory;
 
-        mAppEventProducer = new AppEventProducer(context, this::onAppTargetEvent);
-        StatsLogCompatManager.LOGS_CONSUMER.add(mAppEventProducer);
 
         // Only register for launcher snapshot logging if this is the primary ModelDelegate
         // instance, as there will be additional instances that may be destroyed at any time.
@@ -287,7 +284,6 @@ public class QuickstepModelDelegate extends ModelDelegate {
     public void destroy() {
         super.destroy();
         mActive = false;
-        StatsLogCompatManager.LOGS_CONSUMER.remove(mAppEventProducer);
         if (mStatsManager != null && LawnchairQuickstepCompat.ATLEAST_R) {
             try {
                 ((StatsManager) mStatsManager).clearPullAtomCallback(SysUiStatsLog.LAUNCHER_LAYOUT_SNAPSHOT);
@@ -368,6 +364,7 @@ public class QuickstepModelDelegate extends ModelDelegate {
 
     @VisibleForTesting
     void onAppTargetEvent(AppTargetEvent event, int client) {
+        if (!app.lawnchair.PrunedFeatures.PREDICTIONS_ENABLED) return;
         PredictorState state;
         switch(client) {
             case CONTAINER_ALL_APPS_PREDICTION:

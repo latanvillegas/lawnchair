@@ -7,8 +7,10 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.widget.RemoteViews
 import androidx.core.content.edit
+import app.lawnchair.util.interactiveScreenFlow
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
@@ -24,6 +26,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.plus
@@ -39,8 +43,25 @@ class HeadlessWidgetsManager @Inject constructor(
     private val host = HeadlessAppWidgetHost(context)
     private val widgetsMap = mutableMapOf<String, Widget>()
 
+    private var listening = false
+
     init {
-        host.startListening()
+        if (PrunedFeatures.WIDGETS_ENABLED) {
+            updateListening(context.getSystemService(PowerManager::class.java)?.isInteractive == true)
+            interactiveScreenFlow(context)
+                .onEach(::updateListening)
+                .launchIn(scope)
+        }
+    }
+
+    private fun updateListening(interactive: Boolean) {
+        if (!PrunedFeatures.WIDGETS_ENABLED || listening == interactive) return
+        if (interactive) {
+            host.startListening()
+        } else {
+            host.stopListening()
+        }
+        listening = interactive
     }
 
     @Synchronized
@@ -56,6 +77,7 @@ class HeadlessWidgetsManager @Inject constructor(
     }
 
     fun subscribeUpdates(info: AppWidgetProviderInfo, prefKey: String): Flow<AppWidgetHostView> {
+        if (!PrunedFeatures.WIDGETS_ENABLED) return emptyFlow()
         val widget = getWidget(info, prefKey)
         if (!widget.isBound) {
             return emptyFlow()
@@ -65,7 +87,7 @@ class HeadlessWidgetsManager @Inject constructor(
 
     override fun close() {
         scope.cancel()
-        host.stopListening()
+        updateListening(false)
         widgetsMap.clear()
     }
 
@@ -100,7 +122,7 @@ class HeadlessWidgetsManager @Inject constructor(
 
         private var widgetId = manager.prefs.getInt(prefKey, -1)
         val isBound: Boolean
-            get() = widgetId > -1 && manager.widgetManager.getAppWidgetInfo(widgetId)?.provider == info.provider
+            get() = PrunedFeatures.WIDGETS_ENABLED && widgetId > -1 && manager.widgetManager.getAppWidgetInfo(widgetId)?.provider == info.provider
         val updates = callbackFlow {
             val view = manager.host.createView(manager.context, widgetId, info) as HeadlessAppWidgetHostView
             trySend(view)
@@ -119,6 +141,7 @@ class HeadlessWidgetsManager @Inject constructor(
         }
 
         fun bind() {
+            if (!PrunedFeatures.WIDGETS_ENABLED) return
             if (!isBound) {
                 if (widgetId > -1) {
                     manager.host.deleteAppWidgetId(widgetId)

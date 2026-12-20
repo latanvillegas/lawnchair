@@ -118,7 +118,7 @@ class WorkspaceItemProcessor(
                 Favorites.ITEM_TYPE_FOLDER,
                 Favorites.ITEM_TYPE_APP_PAIR -> processFolderOrAppPair()
                 Favorites.ITEM_TYPE_APPWIDGET,
-                Favorites.ITEM_TYPE_CUSTOM_APPWIDGET -> processWidget()
+                Favorites.ITEM_TYPE_CUSTOM_APPWIDGET -> Unit // Widgets intentionally not loaded.
             }
         } catch (e: Exception) {
             Log.e(TAG, "Desktop items loading interrupted", e)

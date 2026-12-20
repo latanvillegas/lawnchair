@@ -126,7 +126,7 @@ public class AddItemActivity extends BaseActivity
         super.onCreate(savedInstanceState);
 
         mRequest = PinRequestHelper.getPinItemRequest(getIntent());
-        if (mRequest == null) {
+        if (mRequest == null || mRequest.getRequestType() == PinItemRequest.REQUEST_TYPE_APPWIDGET) {
             finish();
             return;
         }

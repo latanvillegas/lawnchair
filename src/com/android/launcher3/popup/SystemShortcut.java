@@ -140,7 +140,7 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
     }
 
     public static final Factory<ActivityContext> WIDGETS = (context, itemInfo, originalView) -> {
-        if (isHomeLocked(context)) {
+        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED || isHomeLocked(context)) {
             return null;
         }
 

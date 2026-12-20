@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import androidx.annotation.Discouraged
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.LifecycleOwner
@@ -46,6 +47,25 @@ fun broadcastReceiverFlow(context: Context, filter: IntentFilter) = callbackFlow
     context.registerReceiver(receiver, filter)
     awaitClose { context.unregisterReceiver(receiver) }
 }
+
+/** Observe the actual interactive state, including a process started with the screen off. */
+fun interactiveScreenFlow(context: Context): Flow<Boolean> = callbackFlow {
+    val appContext = context.applicationContext
+    val powerManager = appContext.getSystemService(PowerManager::class.java)
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            trySend(powerManager?.isInteractive == true)
+        }
+    }
+    val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_SCREEN_ON)
+        addAction(Intent.ACTION_SCREEN_OFF)
+    }
+    // These are system broadcasts. Register before sampling to avoid missing a transition.
+    appContext.registerReceiver(receiver, filter)
+    trySend(powerManager?.isInteractive == true)
+    awaitClose { appContext.unregisterReceiver(receiver) }
+}.distinctUntilChanged()
 
 fun <T> Flow<T>.dropWhileBusy(): Flow<T> = channelFlow {
     collect { trySend(it) }
