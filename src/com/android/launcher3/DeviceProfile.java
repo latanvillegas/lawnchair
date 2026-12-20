@@ -1177,6 +1177,12 @@ public class DeviceProfile {
 
         if (shouldScale) {
             float scale = Math.min(scaleX, scaleY);
+            // Start the second pass from the actual preference, not the first pass's
+            // smaller grid-constrained icon (particularly visible on wide tablets).
+            if (PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor()) > 1f) {
+                iconSizePx = Math.max(1, pxFromDp(invIconSizeDp, mMetrics));
+                iconTextSizePx = pxFromSp(invIconTextSizeSp, mMetrics);
+            }
             updateIconSize(scale, context);
             extraHeight = Math.max(0, maxHeight - getCellLayoutHeightSpecification());
         }
@@ -1269,8 +1275,22 @@ public class DeviceProfile {
                     iconDrawablePaddingPx,
                     iconTextSizePx,
                     maxIconTextLineCount);
-            int cellContentHeight = cellContentDimensions.resizeToFitCellHeight(cellHeightPx,
-                    mIconSizeSteps);
+            int cellContentHeight;
+            if (PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor()) > 1f) {
+                // Custom enlargement uses the exact space available instead of falling
+                // back to a discrete AOSP icon step, while retaining readable labels.
+                int labelHeight = Utilities.calculateTextHeight(iconTextSizePx) * maxIconTextLineCount;
+                cellContentDimensions.setIconSizePx(IconSizeFactor.fitWorkspaceIcon(
+                        getResponsiveIconSizePx(), cellWidthPx, cellHeightPx, labelHeight));
+                cellContentDimensions.setIconDrawablePaddingPx(Math.min(iconDrawablePaddingPx,
+                        Math.max(0, cellHeightPx - labelHeight - cellContentDimensions.getIconSizePx())));
+                cellContentHeight = cellContentDimensions.getCellContentHeight();
+                if (cellContentHeight > cellHeightPx) {
+                    cellContentHeight = cellContentDimensions.resizeToFitCellHeight(cellHeightPx, mIconSizeSteps);
+                }
+            } else {
+                cellContentHeight = cellContentDimensions.resizeToFitCellHeight(cellHeightPx, mIconSizeSteps);
+            }
             iconSizePx = cellContentDimensions.getIconSizePx();
             iconDrawablePaddingPx = cellContentDimensions.getIconDrawablePaddingPx();
             iconTextSizePx = cellContentDimensions.getIconTextSizePx();
@@ -1394,11 +1414,6 @@ public class DeviceProfile {
             );
         }
         updateAllAppsContainerWidth();
-        // The adapter divides the remaining width after the configured drawer margins.
-        // Limit the actual drawable to that width, not just the initial profile cell.
-        int drawerContentWidth = Math.max(1, mDeviceProperties.getAvailableWidthPx()
-                - allAppsPadding.left - allAppsPadding.right - allAppsLeftRightMargin * 2);
-        int drawerColumnWidth = Math.max(1, drawerContentWidth / Math.max(1, numShownAllAppsColumns));
         int requestedDrawerIconSize = getAllAppsProfile().getIconSizePx();
         if (drawerIconSizeFactor > 1f) {
             // The static grid may have reduced the icon before the user margins were applied.
@@ -1406,6 +1421,20 @@ public class DeviceProfile {
                     ? IconSizeFactor.scale(mResponsiveAllAppsCellSpec.getIconSize(), drawerIconSizeFactor)
                     : pxFromDp(inv.allAppsIconSize[mTypeIndex], mMetrics);
         }
+        if (drawerIconSizeFactor > 1f) {
+            // Centering was determined from a profile which may already have clipped the
+            // requested icon. Recover unused horizontal space before the final fit.
+            IconSizeFactor.DrawerInsets fitted = IconSizeFactor.fitDrawerInsets(
+                    mDeviceProperties.getAvailableWidthPx(), numShownAllAppsColumns,
+                    requestedDrawerIconSize, allAppsLeftRightMargin,
+                    allAppsPadding.left, allAppsPadding.right);
+            allAppsLeftRightMargin = fitted.getMargin();
+            allAppsPadding.left = fitted.getLeft();
+            allAppsPadding.right = fitted.getRight();
+        }
+        int drawerContentWidth = Math.max(1, mDeviceProperties.getAvailableWidthPx()
+                - allAppsPadding.left - allAppsPadding.right - allAppsLeftRightMargin * 2);
+        int drawerColumnWidth = Math.max(1, drawerContentWidth / Math.max(1, numShownAllAppsColumns));
         mAllAppsProfile = getAllAppsProfile().fitIconWithinColumn(
                 drawerColumnWidth, requestedDrawerIconSize);
         if (isVerticalLayout && !mIsResponsiveGrid) {

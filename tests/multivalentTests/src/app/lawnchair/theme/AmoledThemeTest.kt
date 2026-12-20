@@ -9,8 +9,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.theme.color.MonetColorSchemeCompat
 import app.lawnchair.theme.color.tokens.ColorTokens
+import app.lawnchair.util.resolveAllAppsBaseColor
 import com.android.launcher3.R
 import com.android.launcher3.util.Themes
 import org.junit.Assert.assertEquals
@@ -94,6 +96,23 @@ class AmoledThemeTest {
         assertEquals(
             ColorTokens.Neutral1_50.resolveColor(context, scheme, UiColorMode.Light),
             ColorTokens.ColorBackground.resolveColor(context, scheme, UiColorMode.Light),
+        )
+    }
+
+    @Test
+    fun drawerSystemColorIsBlackInDarkModeButExplicitColorsAndLightModeRemainIntact() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val fallback = Color.White.toArgb()
+        assertEquals(Color.Black.toArgb(), resolveAllAppsBaseColor(context, ColorOption.SystemAccent, fallback, true))
+        assertEquals(Color.Black.toArgb(), resolveAllAppsBaseColor(context, ColorOption.Default, fallback, true))
+        assertEquals(fallback, resolveAllAppsBaseColor(context, ColorOption.Default, fallback, false))
+        val custom = ColorOption.CustomColor(0xff336699)
+        assertEquals(custom.color, resolveAllAppsBaseColor(context, custom, fallback, true))
+        assertEquals(custom.color, resolveAllAppsBaseColor(context, custom, fallback, false))
+        val systemLight = ColorOption.SystemAccent.colorPreferenceEntry.lightColor(context)
+        assertEquals(
+            androidx.core.graphics.ColorUtils.setAlphaComponent(if (systemLight == 0) fallback else systemLight, 255),
+            resolveAllAppsBaseColor(context, ColorOption.SystemAccent, fallback, false),
         )
     }
 

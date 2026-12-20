@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
 import app.lawnchair.preferences2.PreferenceManager2
@@ -88,9 +89,12 @@ data class IconAppearance(
 
     /** A compound drawable only; BubbleTextView.getIcon() still returns the original. */
     fun wrap(icon: Drawable): Drawable = if (hasIconChanges && icon is FastBitmapDrawable) {
+        // DrawableWrapper.setDrawable synchronizes its child to the wrapper's initial empty
+        // bounds. Snapshot before construction and restore the compound drawable's dimensions.
+        val originalBounds = Rect(icon.bounds)
         object : DrawableWrapper(icon) {
             override fun draw(canvas: Canvas) = drawIcon(canvas, icon)
-        }
+        }.apply { bounds = originalBounds }
     } else icon
 
     companion object {

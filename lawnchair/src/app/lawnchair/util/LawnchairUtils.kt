@@ -256,10 +256,18 @@ fun getFolderAnimDurationDelta(context: Context): Int {
 /** Apply Lawnchair custom allapps colour to the provided colour */
 private fun getAllAppsBaseColor(context: Context, defaultColor: Int): Int {
     val prefs2 = PreferenceManager2.getInstance(context)
-    val colorOptions: ColorOption = prefs2.appDrawerBackgroundColor.firstCached()
-    val color = colorOptions.colorPreferenceEntry.lightColor.invoke(context)
-    val baseColor = if (color != 0) color else defaultColor
-    return ColorUtils.setAlphaComponent(baseColor, 255)
+    return resolveAllAppsBaseColor(context, prefs2.appDrawerBackgroundColor.firstCached(), defaultColor, Utilities.isDarkTheme(context))
+}
+
+/** Resolve the existing drawer background option, preserving explicit custom/wallpaper choices. */
+fun resolveAllAppsBaseColor(context: Context, option: ColorOption, defaultColor: Int, isDark: Boolean): Int {
+    // The drawer's System/managed background is a surface, not an accent. Other
+    // consumers of SystemAccent (Monet, labels, dots) must retain their actual colors.
+    if (isDark && (option == ColorOption.SystemAccent || option == ColorOption.Default)) {
+        return ColorTokens.SurfaceDark.resolveColor(context)
+    }
+    val color = option.colorPreferenceEntry.lightColor(context)
+    return ColorUtils.setAlphaComponent(if (color != 0) color else defaultColor, 255)
 }
 
 /** Apply Lawnchair custom allapps opacity and colour to the provided colour */

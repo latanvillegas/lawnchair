@@ -2,6 +2,8 @@ package app.lawnchair.ui.preferences.components.colorpreference
 
 import android.content.Context
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.theme.color.ColorOption
+import app.lawnchair.theme.color.tokens.ColorTokens
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
@@ -49,7 +51,15 @@ class ColorPreferenceModelList @Inject constructor(
             ColorPreferenceModel(
                 prefObject = prefs.appDrawerBackgroundColor,
                 labelRes = R.string.app_drawer_bg_color_label,
-                dynamicEntries = dynamicColorsWithDefault,
+                dynamicEntries = dynamicColorsWithDefault.map { entry ->
+                    if (entry.value == ColorOption.SystemAccent) {
+                        ColorPreferenceEntry(entry.value, entry.label, entry.lightColor) { ctx ->
+                            ColorTokens.SurfaceDark.resolveColor(ctx)
+                        }
+                    } else {
+                        entry
+                    }
+                },
             ),
         )
         registerModel(

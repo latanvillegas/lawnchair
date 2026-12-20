@@ -20,67 +20,21 @@ jobs:
     if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    permissions:
-      contents: read
-      actions: read
     outputs:
       intermediate-id: ${{ steps.intermediate.outputs.artifact-id }}
-      recovered: ${{ steps.reuse.outputs.enabled }}
-      source-sha: ${{ steps.reuse.outputs.source-sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: recursive
-          fetch-depth: 2
           persist-credentials: false
-      - name: Check whether this is the exact signing-only recovery
-        id: reuse
-        shell: bash
-        env:
-          BEFORE_SHA: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          if [[ "$BEFORE_SHA" == "b3c8a6e9c42e43c36f519a14d1623f6f949b4aff" ]]; then
-            test "$(git rev-parse HEAD^)" = "$BEFORE_SHA"
-            test "$(git diff --name-only "$BEFORE_SHA" HEAD)" = ".github/workflows/devlatan-preview.yml"
-            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/50599005915" --jq '.head_sha')" = "$BEFORE_SHA"
-            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/50599005915/jobs" --jq '.jobs[] | select(.name == "build") | .conclusion')" = success
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17354659835" | jq -e '.workflow_run.id == 50599005915 and .workflow_run.head_sha == "b3c8a6e9c42e43c36f519a14d1623f6f949b4aff" and .name == "preview-unsigned-50599005915" and .expired == false and .digest == "sha256:b9ac8db83eba7e2e1da49cc291ab903b35a6b0d89999f8a02a59bc671e122b40"'
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "source-sha=$BEFORE_SHA" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "source-sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Recover verified unsigned build without recompiling
-        if: steps.reuse.outputs.enabled == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          artifact-ids: '17354659835'
-          github-token: ${{ github.token }}
-          run-id: '50599005915'
-          path: ${{ runner.temp }}/preview-input
-          digest-mismatch: error
-      - name: Verify recovered APK SHA-256
-        if: steps.reuse.outputs.enabled == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "7afb4e9073c88fc3c32c183676e892b5b95f3d10d264cb8f13bf6923bc47b4a0  $RUNNER_TEMP/preview-input/unsigned.apk" | sha256sum -c -
-          echo "Reusing successful build and 4/4 JVM tests from run 50599005915"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        if: steps.reuse.outputs.enabled != 'true'
         with:
           distribution: zulu
           java-version: '21'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-        if: steps.reuse.outputs.enabled != 'true'
         with:
           cache-read-only: false # Reuse the Preview Gradle cache after successful builds.
       - name: Locate and verify pinned SDK and build tools
-        if: steps.reuse.outputs.enabled != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -115,19 +69,17 @@ jobs:
           test -x "$tools/apksigner"
           echo "Android SDK verified: $sdk (platform 37.2, build-tools 37.0.0)"
       - name: Run focused JVM tests and assemble one release variant
-        if: steps.reuse.outputs.enabled != 'true'
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           ./gradlew --no-daemon --no-configuration-cache --console=plain --stacktrace -PlawnchairPreview=true :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease | tee "$RUNNER_TEMP/preview-gradle.log"
       - name: Verify JVM test results and select unsigned APK
-        if: steps.reuse.outputs.enabled != 'true'
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'OK (4 tests)' "$RUNNER_TEMP/preview-gradle.log"
-          echo "JVM tests: 4 passed, 0 failures (JUnitCore)"
+          grep -Fx 'OK (6 tests)' "$RUNNER_TEMP/preview-gradle.log"
+          echo "JVM tests: 6 passed, 0 failures (JUnitCore)"
           mapfile -t apks < <(find build/outputs/apk/lawnWithQuickstepGithub/release -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           mkdir -p "$RUNNER_TEMP/preview-input"
@@ -191,8 +143,6 @@ jobs:
           echo "Android signing tools verified: $tools"
       - name: Sign and verify ephemeral Preview
         shell: bash
-        env:
-          SOURCE_SHA: ${{ needs.build.outputs.source-sha }}
         run: |
           set -euo pipefail
           umask 077
@@ -255,8 +205,7 @@ jobs:
           digest="$(sha256sum "$out/app-release.apk" | cut -d' ' -f1)"
           {
             echo "### Verified Preview"
-            echo "APK source commit: $SOURCE_SHA"
-            echo "Workflow commit: $GITHUB_SHA"
+            echo "APK source commit: $GITHUB_SHA"
             echo "Package: app.lawnchair.preview"
             echo "Signer: RSA 3072 PKCS12 (ephemeral)"
             echo "Certificate SHA-256: $actual"
@@ -286,7 +235,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INTERMEDIATE_ID: ${{ needs.build.outputs.intermediate-id }}
-          RECOVERED: ${{ needs.build.outputs.recovered }}
         run: |
           set -euo pipefail
           [[ "$INTERMEDIATE_ID" =~ ^[0-9]+$ ]]
@@ -294,10 +242,5 @@ jobs:
           test "$(gh api "$endpoint" --jq '.workflow_run.id')" = "$GITHUB_RUN_ID"
           test "$(gh api "$endpoint" --jq '.name')" = "preview-unsigned-$GITHUB_RUN_ID"
           gh api -X DELETE "$endpoint"
-          if [[ "$RECOVERED" == "true" ]]; then
-            prior="repos/$GITHUB_REPOSITORY/actions/artifacts/17354659835"
-            gh api "$prior" | jq -e '.workflow_run.id == 50599005915 and .name == "preview-unsigned-50599005915" and .digest == "sha256:b9ac8db83eba7e2e1da49cc291ab903b35a6b0d89999f8a02a59bc671e122b40"'
-            gh api -X DELETE "$prior"
-          fi
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"             --jq '.artifacts | map(select(.expired == false)) | map(.name)' | tee "$RUNNER_TEMP/artifacts.json"
           jq -e '. == ["app-branch-test-apk"]' "$RUNNER_TEMP/artifacts.json"

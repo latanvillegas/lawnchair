@@ -52,6 +52,8 @@ fun ColorPreference(
     ColorPreference(
         label = stringResource(id = model.labelRes),
         selectedColor = adapter.state.value,
+        selectedEntry = model.dynamicEntries.firstOrNull { it.value == adapter.state.value }
+            ?: adapter.state.value.colorPreferenceEntry,
         onClick = { navController.navigate(route = ColorSelectionRoute(model.prefObject.key.name)) },
         modifier = modifier,
     )
@@ -63,16 +65,17 @@ fun ColorPreference(
     selectedColor: ColorOption,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selectedEntry: ColorPreferenceEntry<ColorOption> = selectedColor.colorPreferenceEntry,
 ) {
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
     PreferenceTemplate(
         title = { Text(text = label) },
         modifier = modifier,
         description = {
-            Text(text = selectedColor.colorPreferenceEntry.label())
+            Text(text = selectedEntry.label())
         },
         endWidget = {
-            ColorDot(selectedColor.colorPreferenceEntry)
+            ColorDot(selectedEntry)
         },
         onClick = {
             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)

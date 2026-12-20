@@ -3,6 +3,7 @@ package com.android.launcher3.icons
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -44,6 +45,29 @@ class IconAppearanceTest {
         assertThat(IconAppearance.normalize(-2f, 0.5f, 1.5f)).isEqualTo(0.5f)
         assertThat(IconAppearance.normalize(4f, 0.5f, 1.5f)).isEqualTo(1.5f)
         assertThat(IconAppearance(labelSpacing = 1.5f).spacing(10)).isEqualTo(15)
+    }
+
+    @Test
+    fun saturationWrapperRetainsBoundsAndDrawsVisibleGrayscalePixels() {
+        val input = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val output = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        try {
+            input.eraseColor(Color.RED)
+            val icon = FastBitmapDrawable(input).apply { bounds = Rect(2, 2, 14, 14) }
+            val wrapper = IconAppearance(saturation = 0f).wrap(icon)
+            assertThat(wrapper.bounds).isEqualTo(Rect(2, 2, 14, 14))
+            assertThat(icon.bounds).isEqualTo(wrapper.bounds)
+            wrapper.draw(Canvas(output))
+            val pixel = output.getPixel(8, 8)
+            assertThat(Color.alpha(pixel)).isEqualTo(255)
+            assertThat(Color.red(pixel)).isGreaterThan(0)
+            assertThat(Color.red(pixel)).isEqualTo(Color.green(pixel))
+            assertThat(Color.green(pixel)).isEqualTo(Color.blue(pixel))
+            assertThat(input.getPixel(4, 4)).isEqualTo(Color.RED)
+        } finally {
+            input.recycle()
+            output.recycle()
+        }
     }
 
     @Test

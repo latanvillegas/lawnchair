@@ -3,6 +3,7 @@ package app.lawnchair.icons;
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
+import app.lawnchair.util.IconSizeFactor;
 
 public class IconAppearanceMathTest {
     @Test
@@ -28,5 +29,22 @@ public class IconAppearanceMathTest {
     public void spacingNeverBecomesNegative() {
         assertEquals(15, IconAppearanceMath.spacing(10, 1.5f));
         assertEquals(0, IconAppearanceMath.spacing(-10, 1f));
+    }
+    @Test
+    public void enlargedDrawerRecoversMarginWithoutClipping() {
+        int desired = IconSizeFactor.scale(80, 2f);
+        IconSizeFactor.DrawerInsets fitted = IconSizeFactor.fitDrawerInsets(1200, 6, desired, 200, 80, 80);
+        assertEquals(160, desired);
+        assertEquals(40, fitted.getMargin());
+        assertEquals(desired, (1200 - fitted.getMargin() * 2 - fitted.getLeft() - fitted.getRight()) / 6);
+        IconSizeFactor.DrawerInsets small = IconSizeFactor.fitDrawerInsets(600, 6, desired, 40, 30, 30);
+        assertEquals(0, small.getMargin() + small.getLeft() + small.getRight());
+    }
+
+    @Test
+    public void workspaceEnlargementUsesExactSpaceInsteadOfDiscreteIconSteps() {
+        assertEquals(160, IconSizeFactor.fitWorkspaceIcon(160, 180, 200, 20));
+        assertEquals(140, IconSizeFactor.fitWorkspaceIcon(160, 140, 200, 20));
+        assertEquals(130, IconSizeFactor.fitWorkspaceIcon(160, 180, 150, 20));
     }
 }

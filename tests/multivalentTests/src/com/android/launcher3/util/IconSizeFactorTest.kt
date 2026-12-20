@@ -37,6 +37,26 @@ class IconSizeFactorTest {
     }
 
     @Test
+    fun tabletInsetsAllowActual200PercentWhenSpaceExists() {
+        val desired = IconSizeFactor.scale(80, 2f)
+        val fitted = IconSizeFactor.fitDrawerInsets(1200, 6, desired, 200, 80, 80)
+        val column = (1200 - 2 * fitted.margin - fitted.left - fitted.right) / 6
+        assertThat(column).isAtLeast(desired)
+        assertThat(fitted.margin).isEqualTo(40)
+        assertThat(IconSizeFactor.fitDrawerInsets(1200, 6, 120, 20, 40, 40))
+            .isEqualTo(IconSizeFactor.DrawerInsets(20, 40, 40))
+    }
+
+    @Test
+    fun onlyPhysicalLimitsReduceEnlargedIcons() {
+        assertThat(IconSizeFactor.fitWorkspaceIcon(160, 180, 200, 20)).isEqualTo(160)
+        assertThat(IconSizeFactor.fitWorkspaceIcon(160, 140, 200, 20)).isEqualTo(140)
+        assertThat(IconSizeFactor.fitWorkspaceIcon(160, 180, 150, 20)).isEqualTo(130)
+        assertThat(IconSizeFactor.fitDrawerInsets(600, 6, 160, 40, 30, 30))
+            .isEqualTo(IconSizeFactor.DrawerInsets(0, 0, 0))
+    }
+
+    @Test
     fun widerDrawerCanRecoverRequestedSizeAndExpandRow() {
         val profile = AllAppsProfile(Point(4, 4), 100, 80, 14f, 8, 1, 100)
         val expanded = profile.fitIconWithinColumn(160, 128)
