@@ -29,7 +29,7 @@ allprojects {
                 }
             }
             defaultConfig {
-                minSdk = 26
+                minSdk = 33
                 targetSdk = 37
                 vectorDrawables.useSupportLibrary = true
             }
@@ -274,7 +274,7 @@ android {
 
         withQuickstep {
             dimension = "recents"
-            minSdk = 26
+            minSdk = 33
         }
 
         github {
