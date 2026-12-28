@@ -52,8 +52,6 @@ import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction;
 import com.android.launcher3.util.GridOccupancy;
 import com.android.launcher3.util.IntArray;
-import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
-import com.android.launcher3.widget.WidgetManagerHelper;
 
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import java.util.ArrayList;
@@ -398,14 +396,9 @@ public class GridSizeMigrationDBController {
             @NonNull final DbReader srcReader, @NonNull final DbReader destReader,
             final int screenId, final int trgX, final int trgY,
             @NonNull final List<DbEntry> sortedItemsToPlace, List<Integer> idsInUse, Context context) {
-        PreferenceManager2 prefs2 = PreferenceManager2.INSTANCE.get(context);
-        
-        boolean smartspaceEnabled = PreferenceCacheExtensionsKt.firstCached(prefs2.getEnableSmartspace());
-        
         final GridOccupancy occupied = new GridOccupancy(trgX, trgY);
         final Point trg = new Point(trgX, trgY);
-        final Point next = new Point(0,
-                screenId == 0 && smartspaceEnabled ? 1 /* smartspace */ : 0);
+        final Point next = new Point(0, 0);
         List<DbEntry> existedEntries = destReader.mWorkspaceEntriesByScreenId.get(screenId);
         if (existedEntries != null) {
             for (DbEntry entry : existedEntries) {
@@ -594,13 +587,7 @@ public class GridSizeMigrationDBController {
             final int indexSpanX = c.getColumnIndexOrThrow(LauncherSettings.Favorites.SPANX);
             final int indexSpanY = c.getColumnIndexOrThrow(LauncherSettings.Favorites.SPANY);
             final int indexIntent = c.getColumnIndexOrThrow(LauncherSettings.Favorites.INTENT);
-            final int indexAppWidgetProvider = c.getColumnIndexOrThrow(
-                    LauncherSettings.Favorites.APPWIDGET_PROVIDER);
-            final int indexAppWidgetId = c.getColumnIndexOrThrow(
-                    LauncherSettings.Favorites.APPWIDGET_ID);
-
             IntArray entriesToRemove = new IntArray();
-            WidgetManagerHelper widgetManagerHelper = new WidgetManagerHelper(mContext);
             while (c.moveToNext()) {
                 DbEntry entry = new DbEntry();
                 entry.id = c.getInt(indexId);
@@ -620,27 +607,10 @@ public class GridSizeMigrationDBController {
                             entry.mIntent = c.getString(indexIntent);
                             break;
                         }
-                        case LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET: {
-                            entry.mProvider = c.getString(indexAppWidgetProvider);
-                            entry.appWidgetId = c.getInt(indexAppWidgetId);
-                            ComponentName cn = ComponentName.unflattenFromString(entry.mProvider);
-
-                            LauncherAppWidgetProviderInfo pInfo = widgetManagerHelper
-                                    .getLauncherAppWidgetInfo(entry.appWidgetId, cn);
-                            Point spans = null;
-                            if (pInfo != null) {
-                                spans = pInfo.getMinSpans();
-                            }
-                            if (spans != null) {
-                                entry.minSpanX = spans.x > 0 ? spans.x : entry.spanX;
-                                entry.minSpanY = spans.y > 0 ? spans.y : entry.spanY;
-                            } else {
-                                // Assume that the widget be resized down to 2x2
-                                entry.minSpanX = entry.minSpanY = 2;
-                            }
-
-                            break;
-                        }
+                        case LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET:
+                        case LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET:
+                            // Legacy widget rows must not occupy cells in the new grid.
+                            continue;
                         case LauncherSettings.Favorites.ITEM_TYPE_FOLDER: {
                             int total = getFolderItemsCount(entry);
                             if (total == 0) {

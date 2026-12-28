@@ -98,12 +98,6 @@ public class WorkspaceItemSpaceFinder {
         // First check the preferred screen.
         IntSet screensToExclude = new IntSet();
         
-        PreferenceManager2 prefs = PreferenceManager2.INSTANCE.get(context);
-        boolean smartspaceEnabled = PreferenceCacheExtensionsKt.firstCached(prefs.getEnableSmartspace());
-        if (smartspaceEnabled) {
-            screensToExclude.add(FIRST_SCREEN_ID);
-        }
-
         for (int screen = 0; screen < screenCount; screen++) {
             screenId = workspaceScreens.get(screen);
             if (!screensToExclude.contains(screenId) && findNextAvailableIconSpaceInScreen(

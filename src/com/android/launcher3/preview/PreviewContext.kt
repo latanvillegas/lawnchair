@@ -24,7 +24,6 @@ import com.android.launcher3.LauncherModel
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.ProxyPrefs
 import com.android.launcher3.WorkspaceLayoutManager
-import com.android.launcher3.compose.core.widgetpicker.NoOpWidgetPickerModule
 import com.android.launcher3.concurrent.ExecutorsModule
 import com.android.launcher3.dagger.ApiWrapperModule
 import com.android.launcher3.dagger.AppModule
@@ -43,8 +42,6 @@ import com.android.launcher3.model.data.LoaderParams
 import com.android.launcher3.provider.LauncherDbUtils.selectionForWorkspaceScreen
 import com.android.launcher3.util.SandboxContext
 import com.android.launcher3.util.dagger.LauncherExecutorsModule
-import com.android.launcher3.widget.LauncherWidgetHolder
-import com.android.launcher3.widget.LauncherWidgetHolder.WidgetHolderFactory
 import com.android.launcher3.widget.util.WidgetSizeHandler
 import com.android.systemui.shared.Flags
 import dagger.BindsInstance
@@ -62,7 +59,6 @@ class PreviewContext
 constructor(
     base: Context,
     gridName: String?,
-    widgetHostId: Int = LauncherWidgetHolder.APPWIDGET_HOST_ID,
     layoutXml: String? = null,
     workspacePageId: Int = WorkspaceLayoutManager.FIRST_SCREEN_ID,
 ) : SandboxContext(base) {
@@ -99,15 +95,11 @@ constructor(
             mDbDir = null
             builder
                 .bindParserFactory(LayoutParserFactory(this))
-                .bindWidgetsFactory(base.appComponent.widgetHolderFactory)
         } else {
             mDbDir = File(base.filesDir, randomUid)
             emptyDbDir()
             mDbDir.mkdirs()
-            builder.bindParserFactory(XmlLayoutParserFactory(this, layoutXml)).bindWidgetsFactory {
-                c: Context ->
-                LauncherWidgetHolder(c, widgetHostId).apply { startListening() }
-            }
+            builder.bindParserFactory(XmlLayoutParserFactory(this, layoutXml))
         }
         initDaggerComponent(builder)
 
@@ -151,7 +143,7 @@ constructor(
         }
     }
 
-    @LauncherAppSingleton // Exclude widget module since we bind widget holder separately
+    @LauncherAppSingleton
     @Component(
         modules =
             [
@@ -164,7 +156,6 @@ constructor(
                 LauncherConcurrencyModule::class,
                 ExecutorsModule::class,
                 LauncherExecutorsModule::class,
-                NoOpWidgetPickerModule::class,
             ]
     )
     interface PreviewAppComponent : LauncherAppComponent {
@@ -178,7 +169,6 @@ constructor(
 
             @BindsInstance fun bindParserFactory(parserFactory: LayoutParserFactory): Builder
 
-            @BindsInstance fun bindWidgetsFactory(holderFactory: WidgetHolderFactory): Builder
 
             @BindsInstance fun bindLoaderParams(params: LoaderParams): Builder
 

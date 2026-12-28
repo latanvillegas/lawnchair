@@ -130,8 +130,6 @@ class PrivacyContractTest(unittest.TestCase):
             "config_default_show_scrollbar",
             "config_default_show_top_shadow",
             "config_default_enable_font_selection",
-            "config_default_enable_smartspace",
-            "config_default_show_suggested_apps_at_drawer_top",
             "config_default_always_use_default_home_page",
         ):
             self.assertEqual("false", config.find(f".//bool[@name='{name}']").text, name)
@@ -143,40 +141,30 @@ class PrivacyContractTest(unittest.TestCase):
         self.assertIn("FeedbackLevel.NO_FEEDBACK.ordinal,", prefs)
         self.assertIn('BoolPref("pref_enableGnc", isGestureNavContractCompatible, recreate)', prefs)
         prefs2 = read("preferences2/PreferenceManager2.kt")
-        for key in ("work_profile_tab_container_background", "enable_global_prediction",
+        for key in ("work_profile_tab_container_background",
                     "enable_wallpaper_depth_effect", "show_deck_layout"):
             self.assertIn(f'key = booleanPreferencesKey(name = "{key}"),\n        defaultValue = false,', prefs2)
 
-    def test_smartspace_providers_pause_when_screen_is_off(self):
+    def test_interactive_screen_flow_releases_receiver(self):
         flow = read("util/FlowUtils.kt")
         self.assertIn("fun interactiveScreenFlow(context: Context): Flow<Boolean>", flow)
         self.assertIn("powerManager?.isInteractive == true", flow)
         self.assertIn("addAction(Intent.ACTION_SCREEN_OFF)", flow)
         self.assertIn("addAction(Intent.ACTION_SCREEN_ON)", flow)
         self.assertIn("awaitClose { appContext.unregisterReceiver(receiver) }", flow)
-        provider = read("smartspace/provider/SmartspaceProvider.kt")
-        self.assertIn("interactiveScreenFlow(context)", provider)
-        self.assertIn(".flatMapLatest { interactive ->", provider)
-        self.assertIn("emptyFlow()", provider)
-        self.assertIn("SharingStarted.WhileSubscribed()", provider)
-        self.assertIn("scope.cancel()", provider)
-        self.assertIn("val dataSources by lazy", provider)
-        host = read("HeadlessWidgetsManager.kt")
-        self.assertIn("interactiveScreenFlow(context)", host)
-        self.assertIn(".onEach(::updateListening)", host)
-        self.assertIn("host.stopListening()", host)
-        self.assertIn("updateListening(false)", host)
 
-    def test_smartspace_clock_pauses_and_ticks_by_minute(self):
-        clock = read("smartspace/IcuDateTextView.kt")
-        self.assertIn("powerManager?.isInteractive == true", clock)
-        self.assertIn("if (!canUpdateTime()) return", clock)
-        self.assertIn("60_000L - System.currentTimeMillis() % 60_000L", clock)
-        self.assertIn("Intent.ACTION_SCREEN_OFF", clock)
-        self.assertIn("Intent.ACTION_SCREEN_ON", clock)
-        self.assertIn("handler?.removeCallbacks(ticker)", clock)
-        self.assertIn("override fun onDetachedFromWindow()", clock)
-        self.assertNotIn("uptimeMillis + (1000", clock)
+    def test_smartspace_removed(self):
+        for path in ("smartspace/provider/SmartspaceProvider.kt", "HeadlessWidgetsManager.kt", "nexuslauncher/SmartspaceQsb.kt"):
+            self.assertFalse((SRC / path).exists(), path)
+        self.assertNotIn("smartspacer", (ROOT / "build.gradle").read_text().lower())
+        self.assertNotIn("smartspace", read("preferences2/PreferenceManager2.kt").lower())
+
+    def test_first_row_not_reserved(self):
+        model = ROOT / "src/com/android/launcher3/model"
+        for path in ("LoaderCursor.java", "DatabaseHelper.java", "data/WorkspaceData.kt",
+                     "GridSizeMigrationLogic.kt", "GridSizeMigrationDBController.java"):
+            self.assertNotIn("enablesmartspace", (model / path).read_text().lower())
+        self.assertNotIn("Cleaning up first row", (model / "DatabaseHelper.java").read_text())
 
     def test_localized_settings_and_index(self):
         names = {"privacy_network_title", "privacy_web_suggestions", "privacy_crash_upload",
@@ -196,9 +184,9 @@ class FeaturePruningContract(unittest.TestCase):
     def test_preferences_cannot_be_restored_as_enabled(self):
         prefs = read("preferences2/PreferenceManager2.kt")
         for key, expected in {
-            "pref_show_hotseat": "false", "enable_smartspace": "false",
-            "hide_app_drawer_search_bar": "true", "enable_global_prediction": "false",
-            "show_suggested_apps_at_drawer_top": "false", "auto_show_keyboard_in_drawer": "false",
+            "pref_show_hotseat": "false",
+            "hide_app_drawer_search_bar": "true",
+            "auto_show_keyboard_in_drawer": "false",
             "enable_wallpaper_depth_effect": "false",
         }.items():
             block = prefs.split(f'name = "{key}"', 1)[1].split("\n    )", 1)[0]
@@ -218,15 +206,16 @@ class FeaturePruningContract(unittest.TestCase):
             self.assertIn("launcher.animateToAllApps()", read("gestures/handlers/" + handler))
             self.assertNotIn("showKeyboard()", read("gestures/handlers/" + handler))
 
-    def test_widget_hosts_and_entry_points_disabled(self):
-        self.assertIn("WIDGETS_ENABLED = false", read("PrunedFeatures.java"))
+    def test_widget_hosts_and_entry_points_removed(self):
         for path in (
             "src/com/android/launcher3/widget/LauncherWidgetHolder.java",
             "src/com/android/launcher3/model/WidgetsModel.java",
             "quickstep/src/com/android/launcher3/uioverrides/QuickstepWidgetHolder.java",
             "quickstep/src/com/android/launcher3/uioverrides/QuickstepAppWidgetHostProvider.kt",
+            "src/com/android/launcher3/widget/picker/WidgetsFullSheet.java",
+            "modules/widgetpicker/build.gradle.kts",
         ):
-            self.assertIn("PrunedFeatures", (ROOT / path).read_text())
+            self.assertFalse((ROOT / path).exists(), path)
         manifest = (ROOT / "AndroidManifest-common.xml").read_text()
         self.assertNotIn("CONFIRM_PIN_APPWIDGET", manifest)
         self.assertIn("CONFIRM_PIN_SHORTCUT", manifest)
@@ -236,15 +225,41 @@ class FeaturePruningContract(unittest.TestCase):
         loader = (ROOT / "src/com/android/launcher3/model/WorkspaceItemProcessor.kt").read_text()
         self.assertIn("Favorites.ITEM_TYPE_CUSTOM_APPWIDGET -> Unit", loader)
         self.assertIn('filterNot { it.identifier == "widgets" }', read("ui/popup/LauncherOptionsPopup.kt"))
-        self.assertIn("if (!PrunedFeatures.WIDGETS_ENABLED) return emptyFlow()", read("HeadlessWidgetsManager.kt"))
+        self.assertNotIn("openWidgetPicker", (ROOT / "src/com/android/launcher3/Launcher.java").read_text())
+        self.assertNotIn("widgetpicker", (ROOT / "settings.gradle").read_text())
+        shortcut = (ROOT / "src/com/android/launcher3/shortcuts/ShortcutRequest.java").read_text()
+        self.assertIn("new ShortcutQuery()", shortcut)
+        self.assertNotIn("WIDGETS_ENABLED", shortcut)
 
-    def test_predictions_are_empty_and_not_registered(self):
-        delegate = read("predictions/LawnchairModelDelegate.kt")
-        self.assertIn("PredictedContainerInfo(state.containerId, emptyList())", delegate)
-        self.assertIn("override fun recreatePredictors() = Unit", delegate)
-        self.assertNotIn("LawnchairAppPredictor(context)", delegate)
-        parent = (ROOT / "quickstep/src/com/android/launcher3/model/QuickstepModelDelegate.java").read_text()
-        self.assertNotIn("LOGS_CONSUMER.add(mAppEventProducer)", parent)
+    def test_pinned_shortcuts_preserve_shared_preview_and_drag(self):
+        source = ROOT / "src/com/android/launcher3"
+        confirm = (source / "dragndrop/AddItemActivity.java").read_text()
+        drag = (source / "dragndrop/PinItemDragListener.java").read_text()
+        cell = (source / "widget/WidgetCell.java").read_text()
+        preview = (source / "widget/DatabaseWidgetPreviewLoader.java").read_text()
+        self.assertIn("new WidgetItem(shortcutInfo,", confirm)
+        self.assertIn("REQUEST_TYPE_SHORTCUT", drag)
+        self.assertIn("getWidgetSizePx(mActivity.getDeviceProfile(), 1, 1)", cell)
+        self.assertNotIn("WidgetPreviewContainerSize", cell)
+        self.assertIn("generateShortcutPreview(item.activityInfo", preview)
+
+    def test_removed_widget_paths_do_not_restart_on_launch_or_restore(self):
+        source = ROOT / "src/com/android/launcher3"
+        for path in ("Launcher.java", "model/ItemInstallQueue.java", "provider/RestoreDbTask.java"):
+            content = (source / path).read_text()
+            for symbol in ("allocateAppWidgetId(", "bindAppWidgetIdIfAllowed(", "new AppWidgetHost("):
+                self.assertNotIn(symbol, content, path)
+        quickstep = (ROOT / "quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java").read_text()
+        self.assertNotIn("ro.launcher.depth.widget", quickstep)
+        self.assertNotIn("onWidgetsTransition(", quickstep)
+
+    def test_prediction_engines_removed(self):
+        self.assertFalse((SRC / "predictions").is_dir() and any((SRC / "predictions").iterdir()))
+        base = ROOT / "quickstep/src/com/android/launcher3"
+        for path in ("model/QuickstepModelDelegate.java", "model/WidgetPredictionsRequester.java",
+                     "hybridhotseat/HotseatPredictionController.java", "appprediction/PredictionRowView.java"):
+            self.assertFalse((base / path).exists(), path)
+        self.assertNotIn("PACKAGE_USAGE_STATS", (ROOT / "lawnchair/AndroidManifest.xml").read_text())
 
     def test_removed_features_not_in_settings(self):
         dashboard = read("ui/preferences/destinations/PreferencesDashboard.kt")
@@ -295,7 +310,9 @@ class LauncherPerformanceContract(unittest.TestCase):
         launcher = read("LawnchairLauncher.kt")
         self.assertNotIn("refreshPredictionContainersFromModel", launcher)
         self.assertNotIn("bindPredictedContainerInfo", launcher)
-        self.assertIn("PREDICTIONS_ENABLED = false", read("PrunedFeatures.java"))
+        quickstep = (ROOT / "quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java").read_text()
+        self.assertNotIn("reapplyPredictionUi", quickstep)
+        self.assertNotIn("HotseatPredictionController", quickstep)
 
     def test_wallpaper_blur_uses_one_source_bitmap(self):
         root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
@@ -522,6 +539,15 @@ class SelectiveUpstreamContract(unittest.TestCase):
                 self.assertEqual(1, len(matches), key)
                 self.assertTrue(matches[0].text.strip(), key)
 
+
+
+class ManualHotseatContract(unittest.TestCase):
+    def test_only_manual_hotseat_placement_remains(self):
+        self.assertFalse((ROOT / "quickstep/src/com/android/launcher3/hybridhotseat/HotseatEduController.java").exists())
+        self.assertNotIn("makeSpaceForHotseatMigration", (ROOT / "src/com/android/launcher3/CellLayout.java").read_text())
+        callbacks = (ROOT / "quickstep/src/com/android/launcher3/taskbar/TaskbarModelCallbacks.java").read_text()
+        self.assertIn("mHotseatItems.get(i)", callbacks)
+        self.assertNotIn("mPredictedItems", callbacks)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

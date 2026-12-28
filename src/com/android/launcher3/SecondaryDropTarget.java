@@ -111,12 +111,6 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
         if (action == UNINSTALL) {
             setDrawable(R.drawable.ic_uninstall_no_shadow);
             updateText(R.string.uninstall_drop_target_label);
-        } else if (action == DISMISS_PREDICTION) {
-            setDrawable(R.drawable.ic_block_no_shadow);
-            updateText(R.string.dismiss_prediction_label);
-        } else if (action == RECONFIGURE) {
-            setDrawable(R.drawable.ic_setting);
-            updateText(R.string.gadget_setup_text);
         }
     }
 
@@ -150,9 +144,6 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
 
     private int getButtonType(ItemInfo info, View view) {
         if (view instanceof AppWidgetHostView) {
-            if (getReconfigurableWidgetId(view) != INVALID_APPWIDGET_ID) {
-                return RECONFIGURE;
-            }
             return INVALID;
         } else if (info.isPredictedItem()) {
             // For predicted apps we show only one drop target "cancel" and no secondary drop target
@@ -246,26 +237,6 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
     }
 
     /**
-     * Verifies that the view is an reconfigurable widget and returns the corresponding widget Id,
-     * otherwise return {@code INVALID_APPWIDGET_ID}
-     */
-    private int getReconfigurableWidgetId(View view) {
-        if (!(view instanceof AppWidgetHostView)) {
-            return INVALID_APPWIDGET_ID;
-        }
-        AppWidgetHostView hostView = (AppWidgetHostView) view;
-        AppWidgetProviderInfo widgetInfo = hostView.getAppWidgetInfo();
-        if (widgetInfo == null || widgetInfo.configure == null) {
-            return INVALID_APPWIDGET_ID;
-        }
-        if ( (LauncherAppWidgetProviderInfo.fromProviderInfo(getContext(), widgetInfo)
-                .getWidgetFeatures() & WIDGET_FEATURE_RECONFIGURABLE) == 0) {
-            return INVALID_APPWIDGET_ID;
-        }
-        return hostView.getAppWidgetId();
-    }
-
-    /**
      * Performs the drop action and returns the target component for the dragObject or null if
      * the action was not performed.
      */
@@ -274,13 +245,6 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
     }
 
     private ComponentName performDropAction(View view, ItemInfo info, int action) {
-        if (action == RECONFIGURE) {
-            int widgetId = getReconfigurableWidgetId(view);
-            if (widgetId != INVALID_APPWIDGET_ID) {
-                mDropTargetHandler.reconfigureWidget(widgetId, info);
-            }
-            return null;
-        }
         return performUninstall(getContext(), getUninstallTarget(getContext(), info), info);
     }
 

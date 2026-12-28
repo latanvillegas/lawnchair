@@ -50,17 +50,14 @@ import androidx.annotation.XmlRes;
 
 import com.android.launcher3.LauncherSettings.Favorites;
 import com.android.launcher3.model.data.AppInfo;
-import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pm.UserCache;
-import com.android.launcher3.qsb.QsbContainerView;
 import com.android.launcher3.shortcuts.ShortcutKey;
 import com.android.launcher3.util.ApiWrapper;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.Partner;
 import com.android.launcher3.util.Thunk;
 import com.android.launcher3.util.UserIconInfo;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -92,7 +89,7 @@ public class AutoInstallsLayout {
     private static final String FORMATTED_LAYOUT_RES = "default_layout_%dx%d";
     private static final String LAYOUT_RES = "default_layout";
 
-    public static AutoInstallsLayout get(Context context, LauncherWidgetHolder appWidgetHolder,
+    public static AutoInstallsLayout get(Context context,
             LayoutParserCallback callback) {
         // LC: c51b2a221838aefb610b7146fc4ef7cb34e5e495
         if (!BuildConfig.ENABLE_AUTO_INSTALLS_LAYOUT) {
@@ -129,7 +126,7 @@ public class AutoInstallsLayout {
             Log.e(TAG, "Layout definition not found in package: " + partner.getPackageName());
             return null;
         }
-        return new AutoInstallsLayout(context, appWidgetHolder, callback, partner.getResources(),
+        return new AutoInstallsLayout(context, callback, partner.getResources(),
                 layoutId, TAG_WORKSPACE);
     }
 
@@ -139,8 +136,6 @@ public class AutoInstallsLayout {
     private static final String TAG_APP_ICON = "appicon";
     public static final String TAG_AUTO_INSTALL = "autoinstall";
     public static final String TAG_FOLDER = "folder";
-    public static final String TAG_APPWIDGET = "appwidget";
-    protected static final String TAG_SEARCH_WIDGET = "searchwidget";
     public static final String TAG_SHORTCUT = "shortcut";
     private static final String TAG_EXTRA = "extra";
 
@@ -177,7 +172,6 @@ public class AutoInstallsLayout {
     private static final String HOTSEAT_CONTAINER_NAME = Favorites.containerToString(Favorites.CONTAINER_HOTSEAT);
 
     protected final Context mContext;
-    protected final LauncherWidgetHolder mAppWidgetHolder;
     protected final LayoutParserCallback mCallback;
 
     protected final PackageManager mPackageManager;
@@ -197,18 +191,17 @@ public class AutoInstallsLayout {
 
     protected SQLiteDatabase mDb;
 
-    public AutoInstallsLayout(Context context, LauncherWidgetHolder appWidgetHolder,
+    public AutoInstallsLayout(Context context,
             LayoutParserCallback callback, Resources res,
             int layoutId, String rootTag) {
-        this(context, appWidgetHolder, callback, SourceResources.wrap(res),
+        this(context, callback, SourceResources.wrap(res),
                 () -> res.getXml(layoutId), rootTag);
     }
 
-    public AutoInstallsLayout(Context context, LauncherWidgetHolder appWidgetHolder,
+    public AutoInstallsLayout(Context context,
             LayoutParserCallback callback, SourceResources res,
             Supplier<XmlPullParser> initialLayoutSupplier, String rootTag) {
         mContext = context;
-        mAppWidgetHolder = appWidgetHolder;
         mCallback = callback;
 
         mPackageManager = context.getPackageManager();
@@ -373,8 +366,6 @@ public class AutoInstallsLayout {
         parsers.put(TAG_APP_ICON, new AppShortcutParser());
         parsers.put(TAG_AUTO_INSTALL, new AutoInstallParser());
         parsers.put(TAG_FOLDER, new FolderParser());
-        parsers.put(TAG_APPWIDGET, new PendingWidgetParser());
-        parsers.put(TAG_SEARCH_WIDGET, new SearchWidgetParser());
         parsers.put(TAG_SHORTCUT, new ShortcutParser());
         return parsers;
     }
@@ -483,108 +474,6 @@ public class AutoInstallsLayout {
                         + " and package name = " + packageName, e);
             }
             return -1;
-        }
-    }
-
-    /**
-     * AppWidget parser: Required attributes packageName, className, spanX and
-     * spanY.
-     * Options child nodes: <extra key=... value=... />
-     * It adds a pending widget which allows the widget to come later. If there are
-     * extras, those
-     * are passed to widget options during bind.
-     * The config activity for the widget (if present) is not shown, so any optional
-     * configurations
-     * should be passed as extras and the widget should support reading these widget
-     * options.
-     */
-    protected class PendingWidgetParser implements TagParser {
-
-        @Nullable
-        public ComponentName getComponentName(XmlPullParser parser) {
-            final String packageName = getAttributeValue(parser, ATTR_PACKAGE_NAME);
-            final String className = getAttributeValue(parser, ATTR_CLASS_NAME);
-            addProfileId(parser);
-            if (TextUtils.isEmpty(packageName) || TextUtils.isEmpty(className)) {
-                return null;
-            }
-            return new ComponentName(packageName, className);
-        }
-
-        @Override
-        public int parseAndAdd(XmlPullParser parser)
-                throws XmlPullParserException, IOException {
-            ComponentName cn = getComponentName(parser);
-            if (cn == null) {
-                if (LOGD)
-                    Log.d(TAG, "Skipping invalid <appwidget> with no component");
-                return -1;
-            }
-
-            mValues.put(Favorites.SPANX, getAttributeValue(parser, ATTR_SPAN_X));
-            mValues.put(Favorites.SPANY, getAttributeValue(parser, ATTR_SPAN_Y));
-            mValues.put(Favorites.ITEM_TYPE, Favorites.ITEM_TYPE_APPWIDGET);
-
-            // Read the extras
-            Bundle extras = new Bundle();
-            int widgetDepth = parser.getDepth();
-            int type;
-            while ((type = parser.next()) != XmlPullParser.END_TAG ||
-                    parser.getDepth() > widgetDepth) {
-                if (type != XmlPullParser.START_TAG) {
-                    continue;
-                }
-
-                if (TAG_EXTRA.equals(parser.getName())) {
-                    String key = getAttributeValue(parser, ATTR_KEY);
-                    String value = getAttributeValue(parser, ATTR_VALUE);
-                    if (key != null && value != null) {
-                        extras.putString(key, value);
-                    } else {
-                        throw new RuntimeException("Widget extras must have a key and value");
-                    }
-                } else {
-                    throw new RuntimeException("Widgets can contain only extras");
-                }
-            }
-            return verifyAndInsert(cn, extras);
-        }
-
-        protected int verifyAndInsert(ComponentName cn, Bundle extras) {
-            mValues.put(Favorites.APPWIDGET_PROVIDER, cn.flattenToString());
-            mValues.put(Favorites.RESTORED,
-                    LauncherAppWidgetInfo.FLAG_ID_NOT_VALID
-                            | LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY
-                            | LauncherAppWidgetInfo.FLAG_DIRECT_CONFIG);
-            mValues.put(Favorites._ID, mCallback.generateNewItemId());
-            if (!extras.isEmpty()) {
-                mValues.put(Favorites.INTENT, new Intent().putExtras(extras).toUri(0));
-            }
-
-            int insertedId = mCallback.insertAndCheck(mDb, mValues);
-            if (insertedId < 0) {
-                return -1;
-            } else {
-                return insertedId;
-            }
-        }
-    }
-
-    protected class SearchWidgetParser extends PendingWidgetParser {
-        @Override
-        @Nullable
-        @WorkerThread
-        public ComponentName getComponentName(XmlPullParser parser) {
-            return QsbContainerView.getSearchComponentName(mContext);
-        }
-
-        @Override
-        protected int verifyAndInsert(ComponentName cn, Bundle extras) {
-            mValues.put(Favorites.OPTIONS, LauncherAppWidgetInfo.OPTION_SEARCH_WIDGET);
-            int flags = mValues.getAsInteger(Favorites.RESTORED)
-                    | WorkspaceItemInfo.FLAG_RESTORE_STARTED;
-            mValues.put(Favorites.RESTORED, flags);
-            return super.verifyAndInsert(cn, extras);
         }
     }
 

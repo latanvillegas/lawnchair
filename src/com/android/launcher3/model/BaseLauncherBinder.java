@@ -16,7 +16,6 @@
 
 package com.android.launcher3.model;
 
-import static com.android.launcher3.BuildConfigs.WIDGETS_ENABLED;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 
 import android.content.Context;
@@ -38,8 +37,6 @@ import com.android.launcher3.model.data.WorkspaceData;
 import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.util.LooperExecutor;
 import com.android.launcher3.util.LooperIdleLock;
-import com.android.launcher3.widget.model.WidgetsListBaseEntriesBuilder;
-import com.android.launcher3.widget.model.WidgetsListBaseEntry;
 
 import dagger.assisted.Assisted;
 import dagger.assisted.AssistedFactory;
@@ -122,9 +119,6 @@ public class BaseLauncherBinder {
      * BindDeepShortcuts is abstract because it is a no-op for the go launcher.
      */
     public void bindDeepShortcuts() {
-        if (!WIDGETS_ENABLED) {
-            return;
-        }
         final HashMap<ComponentKey, Integer> shortcutMapCopy;
         synchronized (mBgDataModel) {
             shortcutMapCopy = new HashMap<>(mBgDataModel.deepShortcutMap);
@@ -141,18 +135,6 @@ public class BaseLauncherBinder {
         executeCallbacksTask(c -> c.bindAllApplications(
                 data.getApps(), data.getFlags(), data.getPackageUserKeyToUidMap()),
                 mUiExecutor);
-    }
-
-    /**
-     * bindWidgets is abstract because it is a no-op for the go launcher.
-     */
-    public void bindWidgets() {
-        if (!WIDGETS_ENABLED) {
-            return;
-        }
-        List<WidgetsListBaseEntry> widgets = new WidgetsListBaseEntriesBuilder(mContext)
-                .build(mBgDataModel.widgetsModel.getWidgetsByPackageItemForPicker());
-        executeCallbacksTask(c -> c.bindAllWidgets(widgets), mUiExecutor);
     }
 
     protected void executeCallbacksTask(CallbackTask task, Executor executor) {

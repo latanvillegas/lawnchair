@@ -19,7 +19,6 @@ package com.android.launcher3;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.MODEL_EXECUTOR;
 
-import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.ContentProvider;
 import android.content.ContentUris;
@@ -38,7 +37,6 @@ import com.android.launcher3.LauncherSettings.Favorites;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.model.ModelDbController;
 import com.android.launcher3.util.LayoutImportExportHelper;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -160,35 +158,10 @@ public class LauncherProvider extends ContentProvider {
                 values.put(LauncherSettings.Favorites._ID, id);
             }
 
-            // 2. In the case of an app widget, and if no app widget id is specified, we
-            // attempt allocate and bind the widget.
             Integer itemType = values.getAsInteger(Favorites.ITEM_TYPE);
-            if (itemType != null
-                    && itemType == Favorites.ITEM_TYPE_APPWIDGET
-                    && !values.containsKey(Favorites.APPWIDGET_ID)) {
-
-                ComponentName cn = ComponentName.unflattenFromString(
-                        values.getAsString(Favorites.APPWIDGET_PROVIDER));
-                if (cn == null) {
-                    return 0;
-                }
-
-                LauncherWidgetHolder widgetHolder = LauncherWidgetHolder.newInstance(getContext());
-                try {
-                    int appWidgetId = widgetHolder.allocateAppWidgetId();
-                    values.put(LauncherSettings.Favorites.APPWIDGET_ID, appWidgetId);
-                    if (!AppWidgetManager.getInstance(getContext())
-                            .bindAppWidgetIdIfAllowed(appWidgetId, cn)) {
-                        widgetHolder.deleteAppWidgetId(appWidgetId);
-                        return 0;
-                    }
-                } catch (RuntimeException e) {
-                    Log.e(TAG, "Failed to initialize external widget", e);
-                    return 0;
-                } finally {
-                    // Necessary to destroy the holder to free up possible activity context
-                    widgetHolder.destroy();
-                }
+            if (itemType != null && (itemType == Favorites.ITEM_TYPE_APPWIDGET
+                    || itemType == Favorites.ITEM_TYPE_CUSTOM_APPWIDGET)) {
+                return -1;
             }
 
             return controller.insert(values);

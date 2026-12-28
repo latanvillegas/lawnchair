@@ -62,13 +62,11 @@ import com.android.launcher3.model.data.PackageItemInfo;
 import com.android.launcher3.util.CancellableTask;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.widget.DatabaseWidgetPreviewLoader.WidgetPreviewInfo;
-import com.android.launcher3.widget.picker.util.WidgetPreviewContainerSize;
 import com.android.launcher3.widget.util.WidgetSizes;
 
 import java.util.function.Consumer;
 
 import android.content.res.ColorStateList;
-import app.lawnchair.LawnchairAppWidgetHostView;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.theme.drawable.DrawableTokens;
@@ -308,10 +306,8 @@ public class WidgetCell extends LinearLayout {
     }
 
     private void initPreviewContainerSizeAndScale() {
-        WidgetPreviewContainerSize previewSize = WidgetPreviewContainerSize.Companion.forItem(mItem,
-                mActivity.getDeviceProfile());
-        mPreviewContainerSize = WidgetSizes.getWidgetSizePx(mActivity.getDeviceProfile(),
-                previewSize.spanX, previewSize.spanY);
+        // This shared cell now displays pinned shortcut previews only (1x1).
+        mPreviewContainerSize = WidgetSizes.getWidgetSizePx(mActivity.getDeviceProfile(), 1, 1);
 
         float scaleX = (float) mPreviewContainerSize.getWidth() / mWidgetSize.getWidth();
         float scaleY = (float) mPreviewContainerSize.getHeight() / mWidgetSize.getHeight();

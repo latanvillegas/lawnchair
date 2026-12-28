@@ -6,8 +6,6 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_PRIVATE_SPACE_UNINSTALL_SYSTEM_SHORTCUT_TAP;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SYSTEM_SHORTCUT_APP_INFO_TAP;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SYSTEM_SHORTCUT_DONT_SUGGEST_APP_TAP;
-import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SYSTEM_SHORTCUT_WIDGETS_TAP;
-import static com.android.launcher3.widget.picker.model.data.WidgetPickerDataUtils.findAllWidgetsForPackageUser;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -46,8 +44,6 @@ import com.android.launcher3.util.PackageManagerHelper;
 import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.Snackbar;
-import com.android.launcher3.widget.WidgetsBottomSheet;
-import com.android.launcher3.widget.picker.model.data.WidgetPickerData;
 
 import java.net.URISyntaxException;
 import java.util.Arrays;
@@ -137,52 +133,6 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
     private static boolean isHomeLocked(ActivityContext context) {
         PreferenceManager2 prefs = PreferenceManager2.getInstance(context.asContext());
         return PreferenceCacheExtensionsKt.firstCached(prefs.getLockHomeScreen());
-    }
-
-    public static final Factory<ActivityContext> WIDGETS = (context, itemInfo, originalView) -> {
-        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED || isHomeLocked(context)) {
-            return null;
-        }
-
-        final PackageUserKey packageUserKey = PackageUserKey.fromItemInfo(itemInfo);
-        if (packageUserKey == null) return null;
-
-        final WidgetPickerData data = context.getWidgetPickerDataProvider().get();
-        if (findAllWidgetsForPackageUser(data, packageUserKey).isEmpty()) {
-            // hides widget picker shortcut if there are no widgets for the package.
-            return null;
-        }
-        return new Widgets(context, itemInfo, originalView);
-    };
-
-    public static class Widgets<T extends ActivityContext> extends SystemShortcut<T> {
-
-        public Widgets(T target, ItemInfo itemInfo, @NonNull View originalView) {
-            super(getDrawableId(), R.string.widget_button_text, target, itemInfo, originalView,
-                    false);
-        }
-
-        /**
-         * @return drawable for Widget shortcut icon
-         */
-        public static int getDrawableId() {
-            if (Flags.enableLauncherVisualRefresh()) {
-                return R.drawable.widgets_24px;
-            } else {
-                return R.drawable.ic_widget;
-            }
-        }
-
-        @Override
-        public void onClick(View view) {
-            AbstractFloatingView.closeAllOpenViews(mTarget);
-            WidgetsBottomSheet widgetsBottomSheet =
-                    (WidgetsBottomSheet) mTarget.getLayoutInflater().inflate(
-                            R.layout.widgets_bottom_sheet, mTarget.getDragLayer(), false);
-            widgetsBottomSheet.populateAndShow(mItemInfo);
-            mTarget.getStatsLogManager().logger().withItemInfo(mItemInfo)
-                    .log(LAUNCHER_SYSTEM_SHORTCUT_WIDGETS_TAP);
-        }
     }
 
     public static final Factory<ActivityContext> APP_INFO = AppInfo::new;

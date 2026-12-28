@@ -16,7 +16,6 @@
 
 package com.android.launcher3.util
 
-import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
@@ -33,25 +32,17 @@ import com.android.launcher3.model.ModelWriter
 import com.android.launcher3.model.data.AppPairInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
-import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WorkspaceItemFactory
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.views.ActivityContext
-import com.android.launcher3.widget.LauncherWidgetHolder
-import com.android.launcher3.widget.PendingAppWidgetHostView
-import com.android.launcher3.widget.WidgetInflater
 
 /** Utility class to inflate View for a model item */
 class ItemInflater<T>(
     private val context: T,
-    private val widgetHolder: LauncherWidgetHolder,
     private val clickListener: OnClickListener,
     private val focusListener: OnFocusChangeListener,
     private val defaultParent: ViewGroup,
 ) where T : Context, T : ActivityContext {
-
-    private val widgetInflater =
-        WidgetInflater(context, LauncherAppState.getInstance(context).isSafeModeEnabled)
 
     @JvmOverloads
     fun inflateItem(
@@ -96,7 +87,7 @@ class ItemInflater<T>(
                 )
             Favorites.ITEM_TYPE_APPWIDGET,
             Favorites.ITEM_TYPE_CUSTOM_APPWIDGET ->
-                return inflateAppWidget(item as LauncherAppWidgetInfo, context.modelWriter)
+                return null
             else -> throw RuntimeException("Invalid Item Type")
         }
     }
@@ -110,44 +101,13 @@ class ItemInflater<T>(
      * @return A View inflated from layoutResId.
      */
     private fun createShortcut(info: WorkspaceItemInfo, parent: ViewGroup, container: Int): View {
-        val layout =
-            if (container == Favorites.CONTAINER_HOTSEAT_PREDICTION) R.layout.predicted_app_icon
-            else R.layout.app_icon
+        val layout = R.layout.app_icon
         val favorite =
             LayoutInflater.from(parent.context).inflate(layout, parent, false) as BubbleTextView
         favorite.applyFromWorkspaceItem(info)
         favorite.setOnClickListener(clickListener)
         favorite.onFocusChangeListener = focusListener
 
-        if (container == Favorites.CONTAINER_HOTSEAT_PREDICTION) favorite.verifyHighRes()
         return favorite
-    }
-
-    private fun inflateAppWidget(item: LauncherAppWidgetInfo, writer: ModelWriter): View? {
-        TraceHelper.INSTANCE.beginSection("BIND_WIDGET_id=" + item.appWidgetId)
-        try {
-            val (type, reason, _, isUpdate, widgetInfo) = widgetInflater.inflateAppWidget(item)
-            if (type == WidgetInflater.TYPE_DELETE) {
-                writer.deleteItemFromDatabase(item, reason)
-                return null
-            }
-            if (isUpdate) {
-                writer.updateItemInDatabase(item)
-            }
-            val view =
-                if (type == WidgetInflater.TYPE_PENDING || widgetInfo == null)
-                    PendingAppWidgetHostView(context, widgetHolder, item, widgetInfo)
-                else widgetHolder.createView(item.appWidgetId, widgetInfo)
-            prepareAppWidget(view, item)
-            return view
-        } finally {
-            TraceHelper.INSTANCE.endSection()
-        }
-    }
-
-    fun prepareAppWidget(hostView: AppWidgetHostView, item: LauncherAppWidgetInfo) {
-        hostView.tag = item
-        hostView.isFocusable = true
-        hostView.onFocusChangeListener = focusListener
     }
 }

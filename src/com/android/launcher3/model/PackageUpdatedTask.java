@@ -440,13 +440,6 @@ public class PackageUpdatedTask implements ModelUpdateTask {
         }
 
         if (mOp == OP_ADD) {
-            // Load widgets for the new package. Changes due to app updates are handled through
-            // AppWidgetHost events, this is just to initialize the long-press options.
-            for (int i = 0; i < packageCount; i++) {
-                dataModel.widgetsModel.update(new PackageUserKey(packages[i], mUser));
-            }
-            taskController.bindUpdatedWidgets(dataModel);
-            
             // LC-Note: Deck installs use the model for both folder and fallback placement.
             PreferenceManager2 pref2 = PreferenceManager2.INSTANCE.get(context);
             if (PreferenceCacheExtensionsKt.firstCached(pref2.getDeckLayout())) {

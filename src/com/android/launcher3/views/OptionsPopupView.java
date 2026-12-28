@@ -15,7 +15,6 @@
  */
 package com.android.launcher3.views;
 
-import static com.android.launcher3.BuildConfigs.WIDGETS_ENABLED;
 import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.EDIT_MODE;
 import static com.android.launcher3.config.FeatureFlags.MULTI_SELECT_EDIT_MODE;
@@ -212,7 +211,6 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
             OptionsPopupView::enterHomeGardening,
             OptionsPopupView::enterAllApps,
             OptionsPopupView::startWallpaperPicker,
-            OptionsPopupView::onWidgetsClicked,
             OptionsPopupView::startSettings
         );
     }
@@ -231,10 +229,6 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
         Launcher launcher = Launcher.getLauncher(view.getContext());
         launcher.getStateManager().goToState(EDIT_MODE);
         return true;
-    }
-
-    private static boolean onWidgetsClicked(View view) {
-        return Launcher.getLauncher(view.getContext()).openWidgetPicker();
     }
 
     private static boolean startSettings(View view) {

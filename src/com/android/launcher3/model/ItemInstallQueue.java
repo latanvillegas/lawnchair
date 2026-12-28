@@ -16,19 +16,15 @@
 
 package com.android.launcher3.model;
 
-import static android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID;
 
 import static com.android.launcher3.LauncherSettings.Favorites.DESKTOP_ICON_FLAG;
 import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
-import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET;
 import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT;
 import static com.android.launcher3.model.data.AppInfo.makeLaunchIntent;
 import static com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_ARCHIVED;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.MODEL_EXECUTOR;
 
-import android.appwidget.AppWidgetManager;
-import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -55,14 +51,12 @@ import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.dagger.LauncherBaseAppComponent;
 import com.android.launcher3.logging.FileLog;
 import com.android.launcher3.model.data.ItemInfo;
-import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.shortcuts.ShortcutKey;
 import com.android.launcher3.shortcuts.ShortcutRequest;
 import com.android.launcher3.util.DaggerSingletonObject;
 import com.android.launcher3.util.PersistedItemArray;
 import com.android.launcher3.util.Preconditions;
-import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
 
 import java.util.HashSet;
 import java.util.List;
@@ -191,12 +185,6 @@ public class ItemInstallQueue {
         queuePendingShortcutInfo(new PendingInstallShortcutInfo(info));
     }
 
-    /**
-     * Adds an item to the install queue
-     */
-    public void queueItem(AppWidgetProviderInfo info, int widgetId) {
-        queuePendingShortcutInfo(new PendingInstallShortcutInfo(info, widgetId));
-    }
 
     /**
      * Adds an item to the install queue
@@ -262,7 +250,6 @@ public class ItemInstallQueue {
         final Intent intent;
 
         @Nullable ShortcutInfo shortcutInfo;
-        @Nullable AppWidgetProviderInfo providerInfo;
 
         /**
          * Initializes a PendingInstallShortcutInfo to represent a pending launcher target.
@@ -282,19 +269,6 @@ public class ItemInstallQueue {
             user = info.getUserHandle();
 
             shortcutInfo = info;
-        }
-
-        /**
-         * Initializes a PendingInstallShortcutInfo to represent an app widget.
-         */
-        public PendingInstallShortcutInfo(AppWidgetProviderInfo info, int widgetId) {
-            itemType = Favorites.ITEM_TYPE_APPWIDGET;
-            intent = new Intent()
-                    .setComponent(info.provider)
-                    .putExtra(EXTRA_APPWIDGET_ID, widgetId);
-            user = info.getProfile();
-
-            providerInfo = info;
         }
 
         @Override
@@ -345,20 +319,6 @@ public class ItemInstallQueue {
                             .getShortcutIcon(itemInfo, shortcutInfo);
                     return Pair.create(itemInfo, shortcutInfo);
                 }
-                case ITEM_TYPE_APPWIDGET: {
-                    LauncherAppWidgetProviderInfo info = LauncherAppWidgetProviderInfo
-                            .fromProviderInfo(context, providerInfo);
-                    LauncherAppWidgetInfo widgetInfo = new LauncherAppWidgetInfo(
-                            intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0),
-                            info.provider);
-                    InvariantDeviceProfile idp = LauncherAppState.getIDP(context);
-                    widgetInfo.minSpanX = info.minSpanX;
-                    widgetInfo.minSpanY = info.minSpanY;
-                    widgetInfo.spanX = Math.min(info.spanX, idp.numColumns);
-                    widgetInfo.spanY = Math.min(info.spanY, idp.numRows);
-                    widgetInfo.user = user;
-                    return Pair.create(widgetInfo, providerInfo);
-                }
             }
             return null;
         }
@@ -376,16 +336,11 @@ public class ItemInstallQueue {
                         : other.shortcutInfo != null
                             && shortcutInfo.getId().equals(other.shortcutInfo.getId())
                             && shortcutInfo.getPackage().equals(other.shortcutInfo.getPackage());
-                boolean providerInfoMatches = providerInfo == null
-                        ? other.providerInfo == null
-                        : other.providerInfo != null
-                            && providerInfo.provider.equals(other.providerInfo.provider);
 
                 return userMatches
                         && itemTypeMatches
                         && intentMatches
-                        && shortcutInfoMatches
-                        && providerInfoMatches;
+                        && shortcutInfoMatches;
             }
             return false;
         }
@@ -409,16 +364,6 @@ public class ItemInstallQueue {
                 } else {
                     return new PendingInstallShortcutInfo(si.get(0));
                 }
-            }
-            case Favorites.ITEM_TYPE_APPWIDGET: {
-                int widgetId = intent.getIntExtra(EXTRA_APPWIDGET_ID, 0);
-                AppWidgetProviderInfo info =
-                        AppWidgetManager.getInstance(mContext).getAppWidgetInfo(widgetId);
-                if (info == null || !info.provider.equals(intent.getComponent())
-                        || !info.getProfile().equals(user)) {
-                    return null;
-                }
-                return new PendingInstallShortcutInfo(info, widgetId);
             }
             default:
                 Log.e(TAG, "Unknown item type");

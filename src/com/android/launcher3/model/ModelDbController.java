@@ -64,7 +64,6 @@ import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction;
 import com.android.launcher3.provider.RestoreDbTask;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.SandboxContext;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -262,15 +261,6 @@ public class ModelDbController {
         createDbIfNotExists();
         mOpenHelper.createEmptyDB(mOpenHelper.getWritableDatabase());
         mPrefs.putSync(getEmptyDbCreatedKey().to(true));
-    }
-
-    /**
-     * Removes any widget which are present in the framework, but not in out internal DB
-     */
-    @WorkerThread
-    public void removeGhostWidgets() {
-        createDbIfNotExists();
-        mOpenHelper.removeGhostWidgets(mOpenHelper.getWritableDatabase());
     }
 
     /**
@@ -630,31 +620,26 @@ public class ModelDbController {
         if (mPrefs.get(getEmptyDbCreatedKey())) {
             Log.d(TAG, "loading default workspace");
 
-            LauncherWidgetHolder widgetHolder = mOpenHelper.newLauncherWidgetHolder();
-            try {
-                AutoInstallsLayout loader =
-                        mLayoutParserFactory.createExternalLayoutParser(widgetHolder, mOpenHelper);
+            AutoInstallsLayout loader =
+                    mLayoutParserFactory.createExternalLayoutParser(mOpenHelper);
 
-                final boolean usingExternallyProvidedLayout = loader != null;
-                if (loader == null) {
-                    loader = getDefaultLayoutParser(widgetHolder);
-                }
-
-                // There might be some partially restored DB items, due to buggy restore logic in
-                // previous versions of launcher.
-                mOpenHelper.createEmptyDB(mOpenHelper.getWritableDatabase());
-                // Populate favorites table with initial favorites
-                if ((mOpenHelper.loadFavorites(mOpenHelper.getWritableDatabase(), loader) <= 0)
-                        && usingExternallyProvidedLayout) {
-                    // Unable to load external layout. Cleanup and load the internal layout.
-                    mOpenHelper.createEmptyDB(mOpenHelper.getWritableDatabase());
-                    mOpenHelper.loadFavorites(mOpenHelper.getWritableDatabase(),
-                            getDefaultLayoutParser(widgetHolder));
-                }
-                clearFlagEmptyDbCreated();
-            } finally {
-                widgetHolder.destroy();
+            final boolean usingExternallyProvidedLayout = loader != null;
+            if (loader == null) {
+                loader = getDefaultLayoutParser();
             }
+
+            // There might be some partially restored DB items, due to buggy restore logic in
+            // previous versions of launcher.
+            mOpenHelper.createEmptyDB(mOpenHelper.getWritableDatabase());
+            // Populate favorites table with initial favorites
+            if ((mOpenHelper.loadFavorites(mOpenHelper.getWritableDatabase(), loader) <= 0)
+                    && usingExternallyProvidedLayout) {
+                // Unable to load external layout. Cleanup and load the internal layout.
+                mOpenHelper.createEmptyDB(mOpenHelper.getWritableDatabase());
+                mOpenHelper.loadFavorites(mOpenHelper.getWritableDatabase(),
+                        getDefaultLayoutParser());
+            }
+            clearFlagEmptyDbCreated();
         }
     }
 
@@ -668,8 +653,8 @@ public class ModelDbController {
                 .build();
     }
 
-    private DefaultLayoutParser getDefaultLayoutParser(LauncherWidgetHolder widgetHolder) {
-        return new DefaultLayoutParser(mContext, widgetHolder,
+    private DefaultLayoutParser getDefaultLayoutParser() {
+        return new DefaultLayoutParser(mContext,
                 mOpenHelper, mContext.getResources(), mIdp.defaultLayoutId);
     }
 

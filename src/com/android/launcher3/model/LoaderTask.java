@@ -98,7 +98,6 @@ import com.android.launcher3.util.LooperIdleLock;
 import com.android.launcher3.util.PackageManagerHelper;
 import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.util.TraceHelper;
-import com.android.launcher3.widget.WidgetInflater;
 
 import dagger.assisted.Assisted;
 import dagger.assisted.AssistedFactory;
@@ -356,22 +355,6 @@ public class LoaderTask implements Runnable {
         logASplit("step 3 loading all shortcuts complete");
         verifyNotStopped();
 
-        // fourth step
-        WidgetsModel widgetsModel = mBgDataModel.widgetsModel;
-        List<CachedObject> allWidgetsList = widgetsModel.update(/*packageUser=*/null);
-        logASplit("load widgets finished");
-
-        verifyNotStopped();
-        mLauncherBinder.bindWidgets();
-        logASplit("bindWidgets finished");
-        verifyNotStopped();
-
-        logASplit("saving all widgets in icon cache");
-        updateHandler.updateIcons(allWidgetsList,
-                CachedObjectCachingLogic.INSTANCE,
-                mModel::onWidgetLabelsUpdated);
-
-        // fifth step
         loadFolderNames();
 
         verifyNotStopped();
@@ -433,7 +416,6 @@ public class LoaderTask implements Runnable {
             @Nullable LoaderMemoryLogger memoryLogger,
             @Nullable LauncherRestoreEventLogger restoreEventLogger) {
         final boolean isSdCardReady = Utilities.isBootCompleted();
-        final WidgetInflater widgetInflater = new WidgetInflater(mContext, mIsSafeModeEnabled);
 
         ModelDbController dbController = mModel.getModelDbController();
         if (Flags.gridMigrationRefactor()) {
@@ -482,7 +464,7 @@ public class LoaderTask implements Runnable {
                 itemProcessor = new WorkspaceItemProcessor(c, memoryLogger,
                         mUserCache, mUserManagerState, mLauncherApps, mPendingPackages,
                         mShortcutKeyToPinnedShortcuts, mContext, mIDP, mIconCache,
-                        mIsSafeModeEnabled, installingPkgs, isSdCardReady, widgetInflater,
+                        mIsSafeModeEnabled, installingPkgs, isSdCardReady,
                         mPmHelper, mWorkspaceIconRequestInfos, unlockedUsers, allDeepShortcuts);
 
                 if (mStopped) {
@@ -591,8 +573,6 @@ public class LoaderTask implements Runnable {
 
 
     private void sanitizeWidgetsShortcutsAndPackages() {
-        // Remove any ghost widgets
-        mModel.getModelDbController().removeGhostWidgets();
 
         // Update pinned state of model shortcuts
         mBgDataModel.updateShortcutPinnedState(mContext);

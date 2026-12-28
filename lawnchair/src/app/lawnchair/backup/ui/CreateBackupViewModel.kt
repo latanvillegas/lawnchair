@@ -68,7 +68,6 @@ class CreateBackupViewModel(
                 context = themedContext,
                 idp = idp,
                 dummyInsets = true,
-                dummySmartspace = true,
                 appContext = themedContext,
             )
             continuation.invokeOnCancellation { previewView.destroy() }

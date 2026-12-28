@@ -20,7 +20,6 @@ import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.RunnableList
 import com.android.launcher3.util.Themes
-import com.android.launcher3.widget.LauncherWidgetHolder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import kotlin.math.min
 
@@ -28,7 +27,6 @@ import kotlin.math.min
 class LauncherPreviewView(
     context: Context,
     private val idp: InvariantDeviceProfile,
-    private val dummySmartspace: Boolean = false,
     private val dummyInsets: Boolean = false, // Note: New Renderer calculates insets internally based on Context
     private val appContext: Context = context.applicationContext,
 ) : FrameLayout(context) {
@@ -90,10 +88,6 @@ class LauncherPreviewView(
             themeRes,
             idp,
         )
-
-        if (dummySmartspace) {
-            renderer.setWorkspaceSearchContainer(R.layout.smartspace_widget_placeholder)
-        }
 
         // The renderer exposes a CompletableFuture that completes when the model is bound and view is measured
         renderer.initialRender.thenAcceptAsync({ view ->

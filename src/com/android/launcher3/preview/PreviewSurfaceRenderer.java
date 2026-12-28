@@ -25,7 +25,6 @@ import static com.android.launcher3.LauncherPrefs.GRID_NAME;
 import static com.android.launcher3.LauncherPrefs.NON_FIXED_LANDSCAPE_GRID_NAME;
 import static com.android.launcher3.WorkspaceLayoutManager.FIRST_SCREEN_ID;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
-import static com.android.launcher3.widget.LauncherWidgetHolder.APPWIDGET_HOST_ID;
 import static com.android.systemui.shared.Flags.extendibleThemeManager;
 
 import android.app.WallpaperColors;
@@ -150,8 +149,6 @@ public class PreviewSurfaceRenderer {
 
         // Create the preview context
         String layoutXml = bundle.getString(KEY_LAYOUT_XML);
-        boolean isCustomLayout = extendibleThemeManager() && !TextUtils.isEmpty(layoutXml);
-        int widgetHostId = isCustomLayout ? APPWIDGET_HOST_ID + callingPid : APPWIDGET_HOST_ID;
 
 
         String gridName = bundle.getString("name");
@@ -166,7 +163,6 @@ public class PreviewSurfaceRenderer {
         mPreviewContext = new PreviewContext(
                 context.createDisplayContext(display),
                 gridName,
-                widgetHostId,
                 layoutXml);
 
         mViewRoot = new FrameLayout(mPreviewContext);
@@ -175,17 +171,6 @@ public class PreviewSurfaceRenderer {
 
         // Initialize events related to display of existing items
         mAppComponent.getModelInitializer().initializeDisplayEvents(mAppComponent.getModel());
-
-        // When using a custom layout, reset the widget host on destroy
-        if (extendibleThemeManager() && isCustomLayout) {
-            mLifeCycleTracker.add(() -> {
-                AppWidgetHost host = new AppWidgetHost(mContext, widgetHostId);
-                // Start listening here, so that any previous active host is disabled
-                host.startListening();
-                host.stopListening();
-                host.deleteHost();
-            });
-        }
 
         MAIN_EXECUTOR.submit(() -> {
             mSurfaceControlViewHost.setView(mViewRoot, mWidth, mHeight);

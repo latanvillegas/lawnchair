@@ -519,12 +519,7 @@ class GridSizeMigrationLogic {
 
         val prefs2 = PreferenceManager2.INSTANCE.get(context)
 
-        val next: Point =
-            if (screenId == 0 && prefs2.enableSmartspace.firstCached()) {
-                Point(0, 1 /* smartspace */)
-            } else {
-                Point(0, 0)
-            }
+        val next = Point(0, 0)
         if (existedEntries != null) {
             for (entry in existedEntries) {
                 occupied.markCells(entry, true)

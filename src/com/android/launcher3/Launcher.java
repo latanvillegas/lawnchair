@@ -32,10 +32,7 @@ import static com.android.launcher3.Flags.allAppsBlur;
 import static com.android.launcher3.Flags.enableAddAppWidgetViaConfigActivityV2;
 import static com.android.launcher3.Flags.enableWorkspaceInflation;
 import static com.android.launcher3.Flags.enableLongPressRemoveShortcut;
-import static com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY;
-import static com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_WIDGET_TRANSITION;
 import static com.android.launcher3.LauncherAnimUtils.SPRING_LOADED_EXIT_DELAY;
-import static com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_BIND_APPWIDGET;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_BIND_PENDING_APPWIDGET;
 import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_CREATE_APPWIDGET;
@@ -49,7 +46,6 @@ import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_PENDING_REQUEST_ARGS;
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_PENDING_REQUEST_CODE;
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_RECREATE_TO_UPDATE_THEME;
-import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_WIDGET_PANEL;
 import static com.android.launcher3.LauncherConstants.TraceEvents.DISPLAY_ALL_APPS_TRACE_METHOD_NAME;
 import static com.android.launcher3.LauncherConstants.TraceEvents.DISPLAY_WORKSPACE_TRACE_METHOD_NAME;
 import static com.android.launcher3.LauncherConstants.TraceEvents.ON_CREATE_EVT;
@@ -258,16 +254,8 @@ import app.lawnchair.views.EditModePageStrip;
 import com.android.launcher3.views.ScrimView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
 import com.android.launcher3.widget.PendingAddWidgetInfo;
-import com.android.launcher3.widget.PendingAppWidgetHostView;
-import com.android.launcher3.widget.WidgetAddFlowHandler;
-import com.android.launcher3.widget.WidgetManagerHelper;
-import com.android.launcher3.widget.custom.CustomWidgetManager;
-import com.android.launcher3.widget.model.WidgetsListBaseEntry;
-import com.android.launcher3.widget.picker.WidgetsFullSheet;
-import com.android.launcher3.widget.picker.model.WidgetPickerDataProvider;
 import com.android.launcher3.widget.util.WidgetSizes;
 import com.android.systemui.plugins.LauncherOverlayPlugin;
 import com.android.systemui.plugins.PluginListener;
@@ -316,8 +304,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     public static final String INTENT_ACTION_ALL_APPS_TOGGLE =
             "launcher.intent_action_all_apps_toggle";
 
-    private static final String EXCLUDE_CLOSE_WIDGET_PICKER =
-            "launcher.extra.EXCLUDE_CLOSE_WIDGET_PICKER";
 
     private StateManager<LauncherState, Launcher> mStateManager;
 
@@ -328,10 +314,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     private static final int NEW_APPS_ANIMATION_INACTIVE_TIMEOUT_SECONDS = 5;
     @Thunk @VisibleForTesting public static final int NEW_APPS_ANIMATION_DELAY = 500;
 
-    private static final FloatProperty<Workspace<?>> WORKSPACE_WIDGET_SCALE =
-            WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_WIDGET_TRANSITION);
-    private static final FloatProperty<Hotseat> HOTSEAT_WIDGET_SCALE =
-            HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_WIDGET_TRANSITION);
 
     private final ModelCallbacks mModelCallbacks = createModelCallbacks();
 
@@ -343,8 +325,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     @Thunk
     DragLayer mDragLayer;
 
-    private WidgetManagerHelper mAppWidgetManager;
-    private LauncherWidgetHolder mAppWidgetHolder;
     private ItemInflater<Launcher> mItemInflater;
 
     private final int[] mTmpAddItemCellCoordinates = new int[2];
@@ -379,7 +359,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     private LauncherAccessibilityDelegate mAccessibilityDelegate;
 
     private PopupDataProvider mPopupDataProvider;
-    private WidgetPickerDataProvider mWidgetPickerDataProvider;
 
     // We only want to get the SharedPreferences once since it does an FS stat each time we get
     // it from the context.
@@ -462,20 +441,13 @@ public class Launcher extends StatefulActivity<LauncherState>
         mAllAppsController = new AllAppsTransitionController(this);
         mStateManager = new StateManager<>(this, NORMAL);
 
-        mAppWidgetManager = new WidgetManagerHelper(this);
-        mAppWidgetHolder = LauncherWidgetHolder.newInstance(this);
-        mAppWidgetHolder.setAppWidgetRemovedCallback(
-                appWidgetId -> getWorkspace().removeWidget(appWidgetId));
-
         setupViews();
         updateDisallowBack();
 
-        mAppWidgetHolder.startListening();
-        mItemInflater = new ItemInflater<>(this, mAppWidgetHolder, getItemOnClickListener(),
+        mItemInflater = new ItemInflater<>(this, getItemOnClickListener(),
                 mFocusHandler, new CellLayout(mWorkspace.getContext(), mWorkspace));
 
         mPopupDataProvider = new PopupDataProvider(this);
-        mWidgetPickerDataProvider = new WidgetPickerDataProvider();
         PillColorProvider.getInstance(mWorkspace.getContext()).registerObserver();
 
         boolean internalStateHandled = ACTIVITY_TRACKER.handleCreate(this);
@@ -776,29 +748,6 @@ public class Launcher extends StatefulActivity<LauncherState>
                 completeAddShortcut(intent, info.container, screenId,
                         cellPos.cellX, cellPos.cellY, info);
                 break;
-            case REQUEST_CREATE_APPWIDGET:
-                completeAddAppWidget(appWidgetId, info, null, null, false, true, null);
-                break;
-            case REQUEST_RECONFIGURE_APPWIDGET:
-                getStatsLogManager().logger().withItemInfo(info).log(LAUNCHER_WIDGET_RECONFIGURED);
-                completeRestoreAppWidget(appWidgetId, LauncherAppWidgetInfo.RESTORE_COMPLETED);
-                break;
-            case REQUEST_BIND_PENDING_APPWIDGET: {
-                int widgetId = appWidgetId;
-                LauncherAppWidgetInfo widgetInfo =
-                        completeRestoreAppWidget(widgetId, LauncherAppWidgetInfo.FLAG_UI_NOT_READY);
-                if (widgetInfo != null) {
-                    // Since the view was just bound, also launch the configure activity if needed
-                    LauncherAppWidgetProviderInfo provider = mAppWidgetManager
-                            .getLauncherAppWidgetInfo(widgetId, info.getTargetComponent());
-                    if (provider != null) {
-                        new WidgetAddFlowHandler(provider)
-                                .startConfigActivity(this, widgetInfo,
-                                        REQUEST_RECONFIGURE_APPWIDGET);
-                    }
-                }
-                break;
-            }
         }
         return screenId;
     }
@@ -841,87 +790,8 @@ public class Launcher extends StatefulActivity<LauncherState>
             return;
         }
 
-        final int pendingAddWidgetId = requestArgs.getWidgetId();
-
         Runnable exitSpringLoaded = MULTI_SELECT_EDIT_MODE.get() ? null
                 : () -> mStateManager.goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);
-
-        if (requestCode == REQUEST_BIND_APPWIDGET) {
-            // This is called only if the user did not previously have permissions to bind widgets
-            final int appWidgetId = data != null ?
-                    data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) : -1;
-            if (resultCode == RESULT_CANCELED) {
-                completeTwoStageWidgetDrop(RESULT_CANCELED, appWidgetId, requestArgs);
-                mWorkspace.removeExtraEmptyScreenDelayed(
-                        ON_ACTIVITY_RESULT_ANIMATION_DELAY, false, exitSpringLoaded);
-            } else if (resultCode == RESULT_OK) {
-                addAppWidgetImpl(
-                        appWidgetId, requestArgs, null,
-                        requestArgs.getWidgetHandler(),
-                        ON_ACTIVITY_RESULT_ANIMATION_DELAY);
-            }
-            return;
-        }
-
-        boolean isWidgetDrop = (requestCode == REQUEST_PICK_APPWIDGET ||
-                requestCode == REQUEST_CREATE_APPWIDGET);
-
-        // We have special handling for widgets
-        if (isWidgetDrop) {
-            final int appWidgetId;
-            int widgetId = data != null ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
-                    : -1;
-            if (widgetId < 0) {
-                appWidgetId = pendingAddWidgetId;
-            } else {
-                appWidgetId = widgetId;
-            }
-
-            final int result;
-            if (appWidgetId < 0 || resultCode == RESULT_CANCELED) {
-                Log.e(TAG, "Error: appWidgetId (EXTRA_APPWIDGET_ID) was not " +
-                        "returned from the widget configuration activity.");
-                result = RESULT_CANCELED;
-                completeTwoStageWidgetDrop(result, appWidgetId, requestArgs);
-                mWorkspace.removeExtraEmptyScreenDelayed(
-                        ON_ACTIVITY_RESULT_ANIMATION_DELAY, false,
-                        () -> getStateManager().goToState(NORMAL));
-            } else {
-                CellPos presenterPos = getCellPosMapper().mapModelToPresenter(requestArgs);
-                if (requestArgs.container == CONTAINER_DESKTOP) {
-                    // When the screen id represents an actual screen (as opposed to a rank)
-                    // we make sure that the drop page actually exists.
-                    int newScreenId = ensurePendingDropLayoutExists(presenterPos.screenId);
-                    requestArgs.screenId = getCellPosMapper().mapPresenterToModel(
-                            presenterPos.cellX, presenterPos.cellY, newScreenId, CONTAINER_DESKTOP)
-                                    .screenId;
-                }
-                final CellLayout dropLayout =
-                        mWorkspace.getScreenWithId(presenterPos.screenId);
-
-                dropLayout.setDropPending(true);
-                final Runnable onComplete = new Runnable() {
-                    @Override
-                    public void run() {
-                        completeTwoStageWidgetDrop(resultCode, appWidgetId, requestArgs);
-                        dropLayout.setDropPending(false);
-                    }
-                };
-                mWorkspace.removeExtraEmptyScreenDelayed(
-                        ON_ACTIVITY_RESULT_ANIMATION_DELAY, false, onComplete);
-            }
-            return;
-        }
-
-        if (requestCode == REQUEST_RECONFIGURE_APPWIDGET
-                || requestCode == REQUEST_BIND_PENDING_APPWIDGET) {
-            if (resultCode == RESULT_OK) {
-                // Update the widget view.
-                completeAdd(requestCode, data, pendingAddWidgetId, requestArgs);
-            }
-            // Leave the widget in the pending state if the user canceled the configure.
-            return;
-        }
 
         if (requestCode == REQUEST_CREATE_SHORTCUT) {
             // Handle custom shortcuts created using ACTION_CREATE_SHORTCUT.
@@ -964,47 +834,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         return screenId;
     }
 
-    @Thunk
-    void completeTwoStageWidgetDrop(
-            final int resultCode, final int appWidgetId, final PendingRequestArgs requestArgs) {
-        CellLayout cellLayout = mWorkspace.getScreenWithId(
-                getCellPosMapper().mapModelToPresenter(requestArgs).screenId);
-        Runnable onCompleteRunnable = null;
-        int animationType = 0;
-
-        AppWidgetHostView boundWidget = null;
-        if (resultCode == RESULT_OK) {
-            animationType = Workspace.COMPLETE_TWO_STAGE_WIDGET_DROP_ANIMATION;
-
-            // Now that we are exiting the config activity with RESULT_OK.
-            // If FLAG_ENABLE_ADD_APP_WIDGET_VIA_CONFIG_ACTIVITY_V2 is enabled, we can retrieve the
-            // PendingAppWidgetHostView from LauncherWidgetHolder (it was added to
-            // LauncherWidgetHolder when starting the config activity).
-            final AppWidgetHostView layout = enableAddAppWidgetViaConfigActivityV2()
-                    ? getWorkspace().getWidgetForAppWidgetId(appWidgetId)
-                    : mAppWidgetHolder.createView(appWidgetId,
-                            requestArgs.getWidgetHandler().getProviderInfo(this));
-            boundWidget = layout;
-            onCompleteRunnable = () -> {
-                completeAddAppWidget(appWidgetId, requestArgs, layout, null, false, true, null);
-                if (!isInState(EDIT_MODE)) {
-                    mStateManager.goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);
-                }
-            };
-        } else if (resultCode == RESULT_CANCELED) {
-            mAppWidgetHolder.deleteAppWidgetId(appWidgetId);
-            animationType = Workspace.CANCEL_TWO_STAGE_WIDGET_DROP_ANIMATION;
-        }
-        if (mDragLayer.getAnimatedView() != null) {
-            mWorkspace.animateWidgetDrop(requestArgs, cellLayout,
-                    (DragView) mDragLayer.getAnimatedView(), onCompleteRunnable,
-                    animationType, boundWidget, true);
-        } else if (onCompleteRunnable != null) {
-            // The animated view may be null in the case of a rotation during widget configuration
-            onCompleteRunnable.run();
-        }
-    }
-
     @Override
     protected void onStop() {
         super.onStop();
@@ -1015,7 +844,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
         hideKeyboard();
         logStopAndResume(false /* isResume */);
-        mAppWidgetHolder.setActivityStarted(false);
         NotificationListener.removeNotificationsChangedListener(getPopupDataProvider());
         FloatingIconView.resetIconLoadResult();
         AccessibilityManagerCompat.sendTestProtocolEventToTest(
@@ -1030,7 +858,6 @@ public class Launcher extends StatefulActivity<LauncherState>
             mOverlayManager.onActivityStarted();
         }
 
-        mAppWidgetHolder.setActivityStarted(true);
         TraceHelper.INSTANCE.endSection();
     }
 
@@ -1050,7 +877,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         NotificationListener.addNotificationsChangedListener(mPopupDataProvider);
 
         DiscoveryBounce.showForHomeIfNeeded(this);
-        mAppWidgetHolder.setActivityResumed(true);
 
         // Listen for IME changes to keep state up to date.
         if (ATLEAST_R) {
@@ -1186,7 +1012,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     @Override
     public void onStateSetEnd(LauncherState state) {
         super.onStateSetEnd(state);
-        getAppWidgetHolder().setStateIsNormal(state == LauncherState.NORMAL);
         getWorkspace().setClipChildren(!state.hasFlag(FLAG_MULTI_PAGE));
 
         finishAutoCancelActionMode();
@@ -1255,7 +1080,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         if (!mDeferOverlayCallbacks) {
             mOverlayManager.onActivityPaused();
         }
-        mAppWidgetHolder.setActivityResumed(false);
     }
 
     /**
@@ -1290,11 +1114,6 @@ public class Launcher extends StatefulActivity<LauncherState>
 
         mPendingActivityResult = savedState.getParcelable(RUNTIME_STATE_PENDING_ACTIVITY_RESULT);
 
-        SparseArray<Parcelable> widgetsState =
-                savedState.getSparseParcelableArray(RUNTIME_STATE_WIDGET_PANEL);
-        if (widgetsState != null && app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) {
-            WidgetsFullSheet.show(this, false).restoreHierarchyState(widgetsState);
-        }
     }
 
     /**
@@ -1455,123 +1274,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         return (FolderIcon) mWorkspace.getViewByItemId(folderIconId);
     }
 
-    /**
-     * Add a widget to the workspace.
-     *
-     * @param appWidgetId The app widget id
-     */
-    @Thunk
-    void completeAddAppWidget(int appWidgetId, ItemInfo itemInfo,
-            @Nullable AppWidgetHostView hostView, LauncherAppWidgetProviderInfo appWidgetInfo,
-            boolean showPendingWidget, boolean updateWidgetSize,
-            @Nullable Bitmap widgetPreviewBitmap) {
-
-        if (appWidgetInfo == null) {
-            appWidgetInfo = mAppWidgetManager.getLauncherAppWidgetInfo(appWidgetId,
-                    itemInfo.getTargetComponent());
-            if (appWidgetInfo == null){
-                mAppWidgetHolder.deleteAppWidgetId(appWidgetId);
-                return;
-            }
-        }
-
-        if (hostView == null && !showPendingWidget) {
-            // Perform actual inflation because we're live
-            hostView = mAppWidgetHolder.createView(appWidgetId, appWidgetInfo);
-        }
-
-        if (appWidgetInfo.provider == null) {
-            appWidgetInfo.provider = itemInfo.getTargetComponent();
-            if (appWidgetInfo.provider == null)
-                return;
-        }
-        LauncherAppWidgetInfo launcherInfo;
-        launcherInfo =
-                new LauncherAppWidgetInfo(
-                        appWidgetId, appWidgetInfo.provider, appWidgetInfo, hostView);
-        launcherInfo.spanX = itemInfo.spanX;
-        launcherInfo.spanY = itemInfo.spanY;
-        launcherInfo.minSpanX = itemInfo.minSpanX;
-        launcherInfo.minSpanY = itemInfo.minSpanY;
-        launcherInfo.user = appWidgetInfo.getProfile();
-        CellPos presenterPos = getCellPosMapper().mapModelToPresenter(itemInfo);
-        if (showPendingWidget) {
-            launcherInfo.restoreStatus = LauncherAppWidgetInfo.FLAG_UI_NOT_READY;
-            PendingAppWidgetHostView pendingAppWidgetHostView = new PendingAppWidgetHostView(
-                    this, mAppWidgetHolder, launcherInfo, appWidgetInfo, widgetPreviewBitmap);
-            hostView = pendingAppWidgetHostView;
-        } else if (hostView instanceof PendingAppWidgetHostView) {
-            ((PendingAppWidgetHostView) hostView).setPreviewBitmapAndUpdateBackground(null);
-            // User has selected a widget config and exited the config activity, we can trigger
-            // re-inflation of PendingAppWidgetHostView to replace it with
-            // LauncherAppWidgetHostView in workspace.
-            completeRestoreAppWidget(appWidgetId, LauncherAppWidgetInfo.RESTORE_COMPLETED);
-
-            // Show resize frame on the newly inflated LauncherAppWidgetHostView.
-            LauncherAppWidgetHostView reInflatedHostView =
-                    getWorkspace().getWidgetForAppWidgetId(appWidgetId);
-            showWidgetResizeFrame(
-                    reInflatedHostView,
-                    (LauncherAppWidgetInfo) reInflatedHostView.getTag(),
-                    presenterPos);
-            // We always update widget size after re-inflating PendingAppWidgetHostView
-            WidgetSizes.updateWidgetSizeRanges(
-                    reInflatedHostView, this, itemInfo.spanX, itemInfo.spanY);
-            return;
-        }
-        if (updateWidgetSize) {
-            WidgetSizes.updateWidgetSizeRanges(hostView, this, itemInfo.spanX, itemInfo.spanY);
-        }
-        if (itemInfo instanceof PendingAddWidgetInfo) {
-            launcherInfo.sourceContainer = ((PendingAddWidgetInfo) itemInfo).sourceContainer;
-        } else if (itemInfo instanceof PendingRequestArgs) {
-            launcherInfo.sourceContainer =
-                    ((PendingRequestArgs) itemInfo).getWidgetSourceContainer();
-        }
-        getModelWriter().addItemToDatabase(launcherInfo,
-                itemInfo.container, presenterPos.screenId, presenterPos.cellX, presenterPos.cellY);
-
-        hostView.setVisibility(View.VISIBLE);
-        mItemInflater.prepareAppWidget(hostView, launcherInfo);
-        if (!enableAddAppWidgetViaConfigActivityV2() || hostView.getParent() == null) {
-            mWorkspace.addInScreen(hostView, launcherInfo);
-        }
-
-        // Show the widget resize frame.
-        if (hostView instanceof LauncherAppWidgetHostView) {
-            final LauncherAppWidgetHostView launcherHostView = (LauncherAppWidgetHostView) hostView;
-            showWidgetResizeFrame(launcherHostView, launcherInfo, presenterPos);
-        }
-    }
-
-    /** Show widget resize frame. */
-    private void showWidgetResizeFrame(
-            LauncherAppWidgetHostView launcherHostView,
-            LauncherAppWidgetInfo launcherInfo,
-            CellPos presenterPos) {
-        CellLayout cellLayout = getCellLayout(launcherInfo.container, presenterPos.screenId);
-        // We should wait until launcher is not animating to show resize frame so that
-        // {@link View#hasIdentityMatrix()} returns true (no scale effect) from CellLayout and
-        // Workspace (they are widget's parent view). Otherwise widget's
-        // {@link View#getLocationInWindow(int[])} will set skewed location, causing resize
-        // frame not showing at skewed location in
-        // {@link AppWidgetResizeFrame#snapToWidget(boolean)}.
-        if (mStateManager.getState() == NORMAL && !mStateManager.isInTransition()) {
-            AppWidgetResizeFrame.showForWidget(launcherHostView, cellLayout);
-        } else {
-            mStateManager.addStateListener(new StateManager.StateListener<LauncherState>() {
-                @Override
-                public void onStateTransitionComplete(LauncherState finalState) {
-                    if ((mPrevLauncherState == SPRING_LOADED || mPrevLauncherState == EDIT_MODE)
-                            && finalState == NORMAL) {
-                        AppWidgetResizeFrame.showForWidget(launcherHostView, cellLayout);
-                        mStateManager.removeStateListener(this);
-                    }
-                }
-            });
-        }
-    }
-
     private final ScreenOnListener mScreenOnListener = this::onScreenOnChanged;
 
     @Override
@@ -1621,9 +1323,6 @@ public class Launcher extends StatefulActivity<LauncherState>
             if (!internalStateHandled) {
                 // In all these cases, only animate if we're already on home
                 int excludedViews = AbstractFloatingView.TYPE_LISTENER;
-                if (intent.getBooleanExtra(EXCLUDE_CLOSE_WIDGET_PICKER, false)) {
-                    excludedViews |= TYPE_WIDGETS_FULL_SHEET;
-                }
                 AbstractFloatingView.closeAllOpenViewsExcept(this, isStarted(), excludedViews);
 
 
@@ -1756,15 +1455,6 @@ public class Launcher extends StatefulActivity<LauncherState>
                 mWorkspace.getCurrentPageScreenIds().getArray().toArray());
         outState.putInt(RUNTIME_STATE, mStateManager.getState().ordinal);
 
-        AbstractFloatingView widgets = AbstractFloatingView
-                .getOpenView(this, AbstractFloatingView.TYPE_WIDGETS_FULL_SHEET);
-        if (widgets != null) {
-            SparseArray<Parcelable> widgetsState = new SparseArray<>();
-            widgets.saveHierarchyState(widgetsState);
-            outState.putSparseParcelableArray(RUNTIME_STATE_WIDGET_PANEL, widgetsState);
-        } else {
-            outState.remove(RUNTIME_STATE_WIDGET_PANEL);
-        }
 
         // We close any open folders and shortcut containers that are not safe for rebind,
         // and we need to make sure this state is reflected.
@@ -1797,9 +1487,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         mModel.removeCallbacks(this);
         mRotationHelper.destroy();
 
-        mAppWidgetHolder.stopListening();
-        mAppWidgetHolder.destroy();
-        mWidgetPickerDataProvider.destroy();
 
         TextKeyListener.getInstance().release();
         mModelCallbacks.clearPendingBinds();
@@ -1848,57 +1535,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
     }
 
-    void addAppWidgetFromDropImpl(int appWidgetId, ItemInfo info, AppWidgetHostView boundWidget,
-            WidgetAddFlowHandler addFlowHandler) {
-        if (LOGD) {
-            Log.d(TAG, "Adding widget from drop");
-        }
-        addAppWidgetImpl(appWidgetId, info, boundWidget, addFlowHandler, 0);
-    }
-
-    /**
-     * If FLAG_ENABLE_ADD_APP_WIDGET_VIA_CONFIG_ACTIVITY_V2 is enabled, we always add widget
-     * host view to workspace, otherwise we only add widget to host view if config activity is
-     * not started.
-     */
-    void addAppWidgetImpl(int appWidgetId, ItemInfo info,
-            AppWidgetHostView boundWidget, WidgetAddFlowHandler addFlowHandler, int delay) {
-        final boolean isActivityStarted = addFlowHandler.startConfigActivity(
-                this, appWidgetId, info, REQUEST_CREATE_APPWIDGET);
-
-        if (!enableAddAppWidgetViaConfigActivityV2() && isActivityStarted) {
-            return;
-        }
-
-        // If FLAG_ENABLE_ADD_APP_WIDGET_VIA_CONFIG_ACTIVITY_V2 is enabled and config activity is
-        // started, we should remove the dropped AppWidgetHostView from drag layer and extract the
-        // Bitmap that shows the preview. Then pass the Bitmap to completeAddAppWidget() to create
-        // a PendingWidgetHostView.
-        Bitmap widgetPreviewBitmap = null;
-        if (isActivityStarted) {
-            DragView dropView = getDragLayer().clearAnimatedView();
-            if (dropView != null && dropView.containsAppWidgetHostView()) {
-                // Extracting Bitmap from dropView instead of its content view produces the correct
-                // bitmap.
-                widgetPreviewBitmap = createHardwareBitmap(
-                        dropView.getWidth(), dropView.getHeight(), dropView::draw);
-            }
-        }
-
-        // Exit spring loaded mode if necessary after adding the widget; unless config activity was
-        // started.
-        Runnable onComplete = MULTI_SELECT_EDIT_MODE.get() ? null : () -> mStateManager.goToState(
-                NORMAL, SPRING_LOADED_EXIT_DELAY);
-        completeAddAppWidget(appWidgetId, info, boundWidget,
-                addFlowHandler.getProviderInfo(this), addFlowHandler.needsConfigure(),
-                false, widgetPreviewBitmap);
-        // Remove extra screen if widget drop concluded. If a config activity was started, extra
-        // screen will be removed when we get back its result.
-        if (!isActivityStarted) {
-            mWorkspace.removeExtraEmptyScreenDelayed(delay, false, onComplete);
-        }
-    }
-
     public void addPendingItem(PendingAddItemInfo info, int container, int screenId,
             int[] cell, int spanX, int spanY) {
         if (cell == null) {
@@ -1915,9 +1551,7 @@ public class Launcher extends StatefulActivity<LauncherState>
         info.spanX = spanX;
         info.spanY = spanY;
 
-        if (info instanceof PendingAddWidgetInfo) {
-            addAppWidgetFromDrop((PendingAddWidgetInfo) info);
-        } else { // info can only be PendingAddShortcutInfo
+        if (info instanceof PendingAddShortcutInfo) {
             processShortcutFromDrop((PendingAddShortcutInfo) info);
         }
     }
@@ -1931,46 +1565,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "start: processShortcutFromDrop");
         if (!info.getActivityInfo(this).startConfigActivity(this, REQUEST_CREATE_SHORTCUT)) {
             handleActivityResult(REQUEST_CREATE_SHORTCUT, RESULT_CANCELED, null);
-        }
-    }
-
-    /**
-     * Process a widget drop.
-     */
-    private void addAppWidgetFromDrop(PendingAddWidgetInfo info) {
-        AppWidgetHostView hostView = info.boundWidget;
-        final int appWidgetId;
-        WidgetAddFlowHandler addFlowHandler = info.getHandler();
-        if (hostView != null) {
-            // In the case where we've prebound the widget, we remove it from the DragLayer
-            if (LOGD) {
-                Log.d(TAG, "Removing widget view from drag layer and setting boundWidget to null");
-            }
-            getDragLayer().removeView(hostView);
-
-            appWidgetId = hostView.getAppWidgetId();
-            addAppWidgetFromDropImpl(appWidgetId, info, hostView, addFlowHandler);
-
-            // Clear the boundWidget so that it doesn't get destroyed.
-            info.boundWidget = null;
-        } else {
-            // In this case, we either need to start an activity to get permission to bind
-            // the widget, or we need to start an activity to configure the widget, or both.
-            if (info.itemType == LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET) {
-                appWidgetId = CustomWidgetManager.INSTANCE.get(this)
-                        .allocateCustomAppWidgetId(info.componentName);
-            } else {
-                appWidgetId = getAppWidgetHolder().allocateAppWidgetId();
-            }
-            Bundle options = info.bindOptions;
-
-            boolean success = mAppWidgetManager.bindAppWidgetIdIfAllowed(
-                    appWidgetId, info.info, options);
-            if (success) {
-                addAppWidgetFromDropImpl(appWidgetId, info, null, addFlowHandler);
-            } else {
-                addFlowHandler.startBindFlow(this, appWidgetId, info, REQUEST_BIND_APPWIDGET);
-            }
         }
     }
 
@@ -2077,12 +1671,6 @@ public class Launcher extends StatefulActivity<LauncherState>
             mWorkspace.removeWorkspaceItem(v);
             if (deleteFromDb) {
                 getModelWriter().deleteCollectionAndContentsFromDatabase(ci);
-            }
-        } else if (itemInfo instanceof LauncherAppWidgetInfo) {
-            final LauncherAppWidgetInfo widgetInfo = (LauncherAppWidgetInfo) itemInfo;
-            mWorkspace.removeWorkspaceItem(v);
-            if (deleteFromDb) {
-                getModelWriter().deleteWidgetInfo(widgetInfo, getAppWidgetHolder(), reason);
             }
         } else {
             return false;
@@ -2262,9 +1850,6 @@ public class Launcher extends StatefulActivity<LauncherState>
             if (view == null) {
                 continue;
             }
-            if (enableWorkspaceInflation() && view instanceof LauncherAppWidgetHostView lv) {
-                view = getAppWidgetHolder().attachViewToHostAndGetAttachedView(lv);
-            }
             workspace.addInScreenFromBind(view, item);
             if (boundAnim != null) {
                 // Animate all the applications up now
@@ -2295,45 +1880,6 @@ public class Launcher extends StatefulActivity<LauncherState>
             }
         }
         workspace.requestLayout();
-    }
-
-    /**
-     * Add the views for a widget to the workspace.
-     */
-    public void bindAppWidget(LauncherAppWidgetInfo item) {
-        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) return;
-        View view = mItemInflater.inflateItem(item);
-        if (view != null) {
-            mWorkspace.addInScreen(view, item);
-            mWorkspace.requestLayout();
-        }
-    }
-
-    /**
-     * Restores a pending widget.
-     *
-     * @param appWidgetId The app widget id
-     */
-    private LauncherAppWidgetInfo completeRestoreAppWidget(int appWidgetId, int finalRestoreFlag) {
-        LauncherAppWidgetHostView view = mWorkspace.getWidgetForAppWidgetId(appWidgetId);
-        if (!(view instanceof PendingAppWidgetHostView)) {
-            Log.e(TAG, "Widget update called, when the widget no longer exists.");
-            return null;
-        }
-
-        LauncherAppWidgetInfo info = (LauncherAppWidgetInfo) view.getTag();
-        info.restoreStatus = finalRestoreFlag;
-        if (info.restoreStatus == LauncherAppWidgetInfo.RESTORE_COMPLETED) {
-            info.pendingItemInfo = null;
-        }
-
-        PendingAppWidgetHostView pv = (PendingAppWidgetHostView) view;
-        if (pv.isReinflateIfNeeded()) {
-            pv.reInflate();
-        }
-
-        getModelWriter().updateItemInDatabase(info);
-        return info;
     }
 
     /** Called when a new LauncherModel data binding is starting */
@@ -2489,28 +2035,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         mModelCallbacks.bindWorkspaceComponentsRemoved(matcher);
     }
 
-    /**
-     * See {@code LauncherBindingDelegate}
-     */
-    @Override
-    public void bindAllWidgets(@NonNull final List<WidgetsListBaseEntry> allWidgets) {
-        mModelCallbacks.bindAllWidgets(allWidgets);
-    }
-
     @Override
     public void bindStringCache(StringCache cache) {
         mModelCallbacks.bindStringCache(cache);
-    }
-
-    /** Called to updated any prediction info by the {@link #mModelCallbacks} */
-    public void bindPredictedContainerInfo(PredictedContainerInfo info) { }
-
-    /**
-     * @param packageUser if null, refreshes all widgets and shortcuts, otherwise only
-     *                    refreshes the widgets and shortcuts associated with the given package/user
-     */
-    public void refreshAndBindWidgetsForPackageUser(@Nullable PackageUserKey packageUser) {
-        mModel.refreshAndBindWidgetsAndShortcuts(packageUser);
     }
 
     /**
@@ -2558,8 +2085,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         writer.println(prefix + "\tmPendingRequestArgs=" + mPendingRequestArgs
                 + " mPendingActivityResult=" + mPendingActivityResult);
         writer.println(prefix + "\tmRotationHelper: " + mRotationHelper);
-        writer.println(prefix + "\tmAppWidgetHolder.isListening: "
-                + mAppWidgetHolder.isListening());
 
         // b/349929393
         // The only way to reproduce this bug is to ensure that onLayout never gets called. This
@@ -2579,7 +2104,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         mDragLayer.dump(prefix, writer);
         mStateManager.dump(prefix, writer);
         mPopupDataProvider.dump(prefix, writer);
-        mWidgetPickerDataProvider.dump(prefix, writer);
         mDeviceProfile.dump(this, prefix, writer);
         mAppsView.getAppsStore().dump(prefix, writer);
         mAppsView.getPersonalAppList().dump(prefix, writer);
@@ -2734,10 +2258,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         return new LauncherAccessibilityDelegate(this);
     }
 
-    /** Enables/disabled the hotseat prediction icon long press edu for testing. */
-    @VisibleForTesting
-    public void enableHotseatEdu(boolean enable) {}
-
     public boolean supportsAdaptiveIconAnimation(View clickedView) {
         return false;
     }
@@ -2755,18 +2275,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     @NonNull
     public List<View> getDepthBlurTargets() {
         return mDepthBlurTargets == null ? Collections.emptyList() : mDepthBlurTargets;
-    }
-
-    /**
-     * Animates Launcher elements during a transition to the Widgets pages.
-     *
-     * @param progress Transition progress from 0 to 1; where 0 => home and 1 => widgets.
-     */
-    public void onWidgetsTransition(float progress) {
-        float scale = Utilities.mapToRange(progress, 0f, 1f, 1f,
-                mDeviceProfile.getBottomSheetProfile().getBottomSheetWorkspaceScale(), EMPHASIZED);
-        WORKSPACE_WIDGET_SCALE.set(getWorkspace(), scale);
-        HOTSEAT_WIDGET_SCALE.set(getHotseat(), scale);
     }
 
     private static class NonConfigInstance {
@@ -2892,12 +2400,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     }
 
     @NonNull
-    @Override
-    public WidgetPickerDataProvider getWidgetPickerDataProvider() {
-        return mWidgetPickerDataProvider;
-    }
-
-    @NonNull
     public LauncherOverlayManager getOverlayManager() {
         return mOverlayManager;
     }
@@ -2941,10 +2443,6 @@ public class Launcher extends StatefulActivity<LauncherState>
     @Override
     public ScrimView getScrimView() {
         return mScrimView;
-    }
-
-    public LauncherWidgetHolder getAppWidgetHolder() {
-        return mAppWidgetHolder;
     }
 
     public LauncherModel getModel() {
@@ -3025,44 +2523,6 @@ public class Launcher extends StatefulActivity<LauncherState>
      */
     public void launchAppPair(AppPairIcon appPairIcon) {
         // Overridden
-    }
-
-    /** Opens the widget picker UI. Returns true if opened. */
-    public boolean openWidgetPicker() {
-        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) return false;
-        if (getPackageManager().isSafeMode()) {
-            Toast.makeText(this, R.string.safemode_widget_error, Toast.LENGTH_SHORT).show();
-            return false;
-        } else {
-            if (com.android.launcher3.Flags.enableWidgetPickerRefactor() &&
-                     ComposeFacade.INSTANCE.isComposeAvailable()) {
-                Intent intent = new Intent(Intent.ACTION_PICK);
-                intent.setPackage(asContext().getPackageName());
-                asContext().startActivity(intent);
-                return true;
-            }
-            openWidgetsFullSheet();
-            return true;
-        }
-    }
-
-    /** Returns WidgetsFullSheet that was opened, or null if nothing was opened. */
-    @VisibleForTesting
-    public WidgetsFullSheet openWidgetsFullSheet() {
-        if (!app.lawnchair.PrunedFeatures.WIDGETS_ENABLED) return null;
-        AbstractFloatingView floatingView = AbstractFloatingView.getTopOpenViewWithType(
-                this, TYPE_WIDGETS_FULL_SHEET);
-        if (floatingView != null) {
-            return (WidgetsFullSheet) floatingView;
-        }
-        if (shouldShowHomeBehindDesktop() && !mIsTopResumedActivity) {
-            Intent intent = new Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(EXCLUDE_CLOSE_WIDGET_PICKER, true);
-            startActivity(intent);
-        }
-        return WidgetsFullSheet.show(this, true /* animated */);
     }
 
     /**

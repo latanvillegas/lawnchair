@@ -143,8 +143,6 @@ fun PreferenceNavigation(
         composable<Dock> { HomeScreenPreferences() }
         composable<DockSearchProvider> { HomeScreenPreferences() }
 
-        composable<Smartspace> { HomeScreenPreferences() }
-        composable<SmartspaceWidget> { HomeScreenPreferences() }
 
         composable<AppDrawer>(
             deepLinks = getDeepLink(AppDrawer),
@@ -204,8 +202,6 @@ fun PreferenceNavigation(
         composable<ExperimentalFeatures>(
             deepLinks = getDeepLink(ExperimentalFeatures),
         ) { ExperimentalFeaturesPreferences() }
-        composable<Predictions> { AppDrawerPreferences() }
-        composable<DismissedPredictionApps> { AppDrawerPreferences() }
         composable<ColorSelection> { backStackEntry ->
             val screen: ColorSelection = backStackEntry.toRoute()
             val modelList = ColorPreferenceModelList.INSTANCE.get(LocalContext.current)

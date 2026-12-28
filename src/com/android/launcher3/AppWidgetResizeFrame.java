@@ -48,7 +48,6 @@ import com.android.launcher3.util.PendingRequestArgs;
 import com.android.launcher3.views.ArrowTipView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
-import com.android.launcher3.widget.PendingAppWidgetHostView;
 import com.android.launcher3.widget.util.WidgetSizes;
 
 import java.util.ArrayList;
@@ -337,32 +336,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         }
 
         mReconfigureButton = (ImageButton) findViewById(R.id.widget_reconfigure_button);
-        if (info.isReconfigurable()) {
-            mReconfigureButton.setVisibility(VISIBLE);
-            mReconfigureButton.setOnClickListener(view -> {
-                mLauncher.setWaitingForResult(
-                        PendingRequestArgs.forWidgetInfo(
-                                mWidgetView.getAppWidgetId(),
-                                // Widget add handler is null since we're reconfiguring an existing
-                                // widget.
-                                /* widgetHandler= */ null,
-                                (ItemInfo) mWidgetView.getTag()));
-                mLauncher
-                        .getAppWidgetHolder()
-                        .startConfigActivity(
-                                mLauncher,
-                                mWidgetView.getAppWidgetId(),
-                                ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET);
-            });
-            if (!hasSeenReconfigurableWidgetEducationTip()) {
-                post(() -> {
-                    if (showReconfigurableWidgetEducationTip() != null) {
-                        LauncherPrefs.get(getContext()).put(
-                                RECONFIGURABLE_WIDGET_EDUCATION_TIP_SEEN, true);
-                    }
-                });
-            }
-        }
+        mReconfigureButton.setVisibility(GONE);
 
         if (FeatureFlags.ENABLE_WIDGET_TRANSITION_FOR_RESIZING.get()) {
             mWidgetView.setCellChildViewPreLayoutListener(mCellChildViewPreLayoutListener);
@@ -585,7 +559,7 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
         // We don't want to evaluate resize if a widget was pending config activity and was already
         // occupying a space on the screen. This otherwise will cause reorder algorithm evaluate a
         // different location for the widget and cause a jump.
-        if (!(mWidgetView instanceof PendingAppWidgetHostView) && mCellLayout.createAreaForResize(
+        if (mCellLayout.createAreaForResize(
                 cellX, cellY, spanX, spanY, mWidgetView, mDirectionVector, onDismiss)) {
             if (mStateAnnouncer != null && (lp.cellHSpan != spanX || lp.cellVSpan != spanY) ) {
                 mStateAnnouncer.announce(

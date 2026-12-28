@@ -77,7 +77,6 @@ import com.android.launcher3.util.TouchController
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.OptionsPopupView
 import com.android.launcher3.views.OptionsPopupView.OptionItem
-import com.android.launcher3.widget.LauncherWidgetHolder
 import com.android.systemui.plugins.shared.LauncherOverlayManager
 import com.android.systemui.shared.system.QuickStepContract
 import com.patrykmichalik.opto.core.onEach
@@ -354,14 +353,6 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         popup.show()
         return popup
-    }
-
-    fun createAppWidgetHolder(): LauncherWidgetHolder {
-        val holder = LauncherWidgetHolder.newInstance(this)
-        holder.setAppWidgetRemovedCallback { appWidgetId ->
-            workspace.removeWidget(appWidgetId)
-        }
-        return holder
     }
 
     override fun makeDefaultActivityOptions(splashScreenStyle: Int): ActivityOptionsWrapper {

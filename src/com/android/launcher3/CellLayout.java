@@ -1985,35 +1985,6 @@ public class CellLayout extends ViewGroup {
         return false;
     }
 
-    /**
-     * Finds solution to accept hotseat migration to cell layout. commits solution if commitConfig
-     */
-    public boolean makeSpaceForHotseatMigration(boolean commitConfig) {
-        int[] cellPoint = new int[2];
-        int[] directionVector = new int[]{0, -1};
-        cellToPoint(0, mCountY, cellPoint);
-        ItemConfiguration configuration = findReorderSolution(
-                cellPoint[0] /* pixelX */,
-                cellPoint[1] /* pixelY */,
-                mCountX /* minSpanX */,
-                1 /* minSpanY */,
-                mCountX /* spanX */,
-                1 /* spanY */,
-                directionVector /* direction */,
-                null /* dragView */,
-                false /* decX */
-        );
-        if (configuration.isSolution) {
-            if (commitConfig) {
-                copySolutionToTempState(configuration, null);
-                commitTempPlacement(null);
-                // undo marking cells occupied since there is actually nothing being placed yet.
-                mOccupied.markCells(0, mCountY - 1, mCountX, 1, false);
-            }
-            return true;
-        }
-        return false;
-    }
 
     /**
      * returns a copy of cell layout's grid occupancy

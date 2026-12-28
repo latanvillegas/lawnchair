@@ -1,6 +1,5 @@
 package com.android.launcher3;
 
-import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -17,7 +16,6 @@ import android.util.Log;
 import com.android.launcher3.LauncherSettings.Favorites;
 import com.android.launcher3.util.Partner;
 import com.android.launcher3.util.Thunk;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -35,7 +33,6 @@ public class DefaultLayoutParser extends AutoInstallsLayout {
     protected static final String TAG_RESOLVE = "resolve";
     private static final String TAG_FAVORITES = "favorites";
     protected static final String TAG_FAVORITE = "favorite";
-    private static final String TAG_APPWIDGET = "appwidget";
     protected static final String TAG_SHORTCUT = "shortcut";
     private static final String TAG_FOLDER = "folder";
     private static final String TAG_PARTNER_FOLDER = "partner-folder";
@@ -48,13 +45,9 @@ public class DefaultLayoutParser extends AutoInstallsLayout {
     public static final String RES_PARTNER_FOLDER = "partner_folder";
     public static final String RES_PARTNER_DEFAULT_LAYOUT = "partner_default_layout";
 
-    // TODO: Remove support for this broadcast, instead use widget options to send bind time options
-    private static final String ACTION_APPWIDGET_DEFAULT_WORKSPACE_CONFIGURE =
-            "com.android.launcher.action.APPWIDGET_DEFAULT_WORKSPACE_CONFIGURE";
-
-    public DefaultLayoutParser(Context context, LauncherWidgetHolder appWidgetHolder,
+    public DefaultLayoutParser(Context context,
             LayoutParserCallback callback, Resources sourceRes, int layoutId) {
-        super(context, appWidgetHolder, callback, sourceRes, layoutId, TAG_FAVORITES);
+        super(context, callback, sourceRes, layoutId, TAG_FAVORITES);
     }
 
     @Override
@@ -69,8 +62,6 @@ public class DefaultLayoutParser extends AutoInstallsLayout {
     protected ArrayMap<String, TagParser> getLayoutElementsMap() {
         ArrayMap<String, TagParser> parsers = new ArrayMap<>();
         parsers.put(TAG_FAVORITE, new AppShortcutWithUriParser());
-        parsers.put(TAG_APPWIDGET, new AppWidgetParser());
-        parsers.put(TAG_SEARCH_WIDGET, new SearchWidgetParser());
         parsers.put(TAG_SHORTCUT, new ShortcutParser());
         parsers.put(TAG_RESOLVE, new ResolveParser());
         parsers.put(TAG_FOLDER, new MyFolderParser());
@@ -250,59 +241,4 @@ public class DefaultLayoutParser extends AutoInstallsLayout {
     }
 
 
-    /**
-     * AppWidget parser which enforces that the app is already installed when the layout is parsed.
-     */
-    protected class AppWidgetParser extends PendingWidgetParser {
-
-        @Override
-        protected int verifyAndInsert(ComponentName cn, Bundle extras) {
-            try {
-                mPackageManager.getReceiverInfo(cn, 0);
-            } catch (Exception e) {
-                String[] packages = mPackageManager.currentToCanonicalPackageNames(
-                        new String[]{cn.getPackageName()});
-                cn = new ComponentName(packages[0], cn.getClassName());
-                try {
-                    mPackageManager.getReceiverInfo(cn, 0);
-                } catch (Exception e1) {
-                    Log.d(TAG, "Can't find widget provider: " + cn.getClassName());
-                    return -1;
-                }
-            }
-
-            final AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(mContext);
-            int insertedId = -1;
-            try {
-                int appWidgetId = mAppWidgetHolder.allocateAppWidgetId();
-
-                if (!appWidgetManager.bindAppWidgetIdIfAllowed(appWidgetId, cn)) {
-                    Log.e(TAG, "Unable to bind app widget id " + cn);
-                    mAppWidgetHolder.deleteAppWidgetId(appWidgetId);
-                    return -1;
-                }
-
-                mValues.put(Favorites.APPWIDGET_ID, appWidgetId);
-                mValues.put(Favorites.APPWIDGET_PROVIDER, cn.flattenToString());
-                mValues.put(Favorites._ID, mCallback.generateNewItemId());
-                insertedId = mCallback.insertAndCheck(mDb, mValues);
-                if (insertedId < 0) {
-                    mAppWidgetHolder.deleteAppWidgetId(appWidgetId);
-                    return insertedId;
-                }
-
-                // Send a broadcast to configure the widget
-                if (!extras.isEmpty()) {
-                    Intent intent = new Intent(ACTION_APPWIDGET_DEFAULT_WORKSPACE_CONFIGURE);
-                    intent.setComponent(cn);
-                    intent.putExtras(extras);
-                    intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-                    mContext.sendBroadcast(intent);
-                }
-            } catch (RuntimeException ex) {
-                Log.e(TAG, "Problem allocating appWidgetId", ex);
-            }
-            return insertedId;
-        }
-    }
 }

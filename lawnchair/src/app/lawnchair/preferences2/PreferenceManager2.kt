@@ -38,15 +38,11 @@ import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.IconShapeManager
-import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
 import app.lawnchair.qsb.providers.AppSearch
 import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
-import app.lawnchair.smartspace.model.SmartspaceCalendar
-import app.lawnchair.smartspace.model.SmartspaceMode
-import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.theme.color.ColorMode
 import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.theme.color.ColorStyle
@@ -414,25 +410,6 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = false,
     )
 
-    val enableGlobalPrediction = preference(
-        key = booleanPreferencesKey(name = "enable_global_prediction"),
-        defaultValue = false,
-        parse = { _: Boolean -> false },
-        save = { _: Boolean -> false },
-    )
-
-    val predictionMode = preference(
-        key = stringPreferencesKey(name = "prediction_mode"),
-        defaultValue = PredictionMode.fromString(context.getString(R.string.config_default_prediction_mode)),
-        parse = { PredictionMode.fromString(it) },
-        save = { it.toString() },
-    )
-
-    val lawnchairPredictorUseWeightedUsageStats = preference(
-        key = booleanPreferencesKey(name = "lawnchair_prediction_use_weighted_usage"),
-        defaultValue = false,
-    )
-
     val launcherPopupOrder = preference(
         key = stringPreferencesKey(name = "launcher_popup_order"),
         defaultValue = LauncherOptionsPopup.DEFAULT_ORDER.toOptionOrderString(),
@@ -479,14 +456,6 @@ class PreferenceManager2 @Inject constructor(
     val searchAlgorithm = preference(
         key = stringPreferencesKey(name = "search_algorithm"),
         defaultValue = LawnchairSearchAlgorithm.LOCAL_SEARCH,
-        onSet = { reloadHelper.recreate() },
-    )
-
-    val showSuggestedAppsInDrawer = preference(
-        key = booleanPreferencesKey(name = "show_suggested_apps_at_drawer_top"),
-        defaultValue = false,
-        parse = { _: Boolean -> false },
-        save = { _: Boolean -> false },
         onSet = { reloadHelper.recreate() },
     )
 
@@ -782,14 +751,6 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = resourceProvider.getInt(R.dimen.config_default_recent_max_result_count),
     )
 
-    val enableSmartspace = preference(
-        key = booleanPreferencesKey(name = "enable_smartspace"),
-        defaultValue = false,
-        parse = { _: Boolean -> false },
-        save = { _: Boolean -> false },
-        onSet = { reloadHelper.restart() },
-    )
-
     val twoLineAllApps = preference(
         key = booleanPreferencesKey(name = "two_line_all_apps"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_enable_two_line_allapps),
@@ -841,68 +802,6 @@ class PreferenceManager2 @Inject constructor(
         },
     )
 
-    val smartspaceMode = preference(
-        key = stringPreferencesKey("smartspace_mode"),
-        defaultValue = SmartspaceMode.fromString(context.getString(R.string.config_default_smartspace_mode)),
-        parse = { SmartspaceMode.fromString(it) },
-        save = { it.toString() },
-        onSet = { reloadHelper.recreate() },
-    )
-
-    val smartspaceAagWidget = preference(
-        key = booleanPreferencesKey("enable_smartspace_aag_widget"),
-        defaultValue = true,
-    )
-
-    val smartspaceBatteryStatus = preference(
-        key = booleanPreferencesKey("enable_smartspace_battery_status"),
-        defaultValue = true,
-    )
-
-    val smartspaceTorch = preference(
-        key = booleanPreferencesKey("enable_smartspace_torch"),
-        defaultValue = true,
-    )
-
-    val smartspaceNowPlaying = preference(
-        key = booleanPreferencesKey("enable_smartspace_now_playing"),
-        defaultValue = true,
-    )
-
-    val smartspaceOnboarding = preference(
-        key = booleanPreferencesKey("enable_smartspace_onboarding"),
-        defaultValue = true,
-    )
-
-    val smartspaceShowDate = preference(
-        key = booleanPreferencesKey("smartspace_show_date"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_smartspace_show_date),
-    )
-
-    val smartspaceShowTime = preference(
-        key = booleanPreferencesKey("smartspace_show_time"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_smartspace_show_time),
-    )
-
-    val smartspaceTimeFormat = preference(
-        key = stringPreferencesKey("smartspace_time_format"),
-        defaultValue = SmartspaceTimeFormat.fromString(context.getString(R.string.config_default_smartspace_time_format)),
-        parse = { SmartspaceTimeFormat.fromString(it) },
-        save = { it.toString() },
-    )
-
-    val smartspaceCalendar = preference(
-        key = stringPreferencesKey(name = "smartspace_calendar"),
-        defaultValue = SmartspaceCalendar.fromString(context.getString(R.string.config_default_smart_space_calendar)),
-        parse = { SmartspaceCalendar.fromString(it) },
-        save = { it.toString() },
-    )
-
-    val smartspacerMaxCount = preference(
-        key = intPreferencesKey(name = "smartspace_max_count"),
-        defaultValue = 5,
-        onSet = { reloadHelper.recreate() },
-    )
 
     val wallpaperDepthEffect = preference(
         key = booleanPreferencesKey(name = "enable_wallpaper_depth_effect"),

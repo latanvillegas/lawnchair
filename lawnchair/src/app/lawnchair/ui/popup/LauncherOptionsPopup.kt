@@ -57,7 +57,6 @@ object LauncherOptionsPopup {
         onStartEditMode: (View) -> Boolean,
         onStartAllApps: (View) -> Boolean,
         onStartWallpaperPicker: (View) -> Boolean,
-        onStartWidgetsMenu: (View) -> Boolean,
         onStartHomeSettings: (View) -> Boolean,
     ): ArrayList<OptionItem> {
         val prefs2 = getInstance(launcher!!)

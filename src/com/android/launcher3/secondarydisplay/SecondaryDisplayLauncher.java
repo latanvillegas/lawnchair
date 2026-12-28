@@ -259,19 +259,10 @@ public class SecondaryDisplayLauncher extends BaseActivity
     @Override
     public void bindCompleteModel(
             @NonNull WorkspaceData itemIdMap, boolean isBindingSync) {
-        if (itemIdMap.get(CONTAINER_ALL_APPS_PREDICTION) instanceof PredictedContainerInfo pci) {
-            mSecondaryDisplayQuickstepDelegate.setPredictedApps(pci);
-        }
     }
 
     @Override
     public void bindItemsUpdated(@NonNull Set<ItemInfo> updates) {
-        for (ItemInfo updatedItem: updates) {
-            if (updatedItem.container == CONTAINER_ALL_APPS_PREDICTION
-                    && updatedItem instanceof PredictedContainerInfo pci) {
-                mSecondaryDisplayQuickstepDelegate.setPredictedApps(pci);
-            }
-        }
     }
 
     @Override
