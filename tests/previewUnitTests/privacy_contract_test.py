@@ -478,5 +478,50 @@ class SettingsRemovalContract(unittest.TestCase):
         self.assertNotIn("getThemedIconPacksInstalled", launcher)
 
 
+class SelectiveUpstreamContract(unittest.TestCase):
+    def test_restore_precedes_application_initialization(self):
+        app = read("LawnchairApp.kt")
+        self.assertIn("if (isMainProcess) LawnchairBackup.applyPendingRestore(this)", app)
+        self.assertIn("if (isMainProcess) LawnchairBackup.finishPendingRestore(this)", app)
+        self.assertLess(app.index("LawnchairBackup.applyPendingRestore(this)"), app.index("super.onCreate()"))
+        self.assertLess(app.index("super.onCreate()"), app.index("LawnchairBackup.finishPendingRestore(this)"))
+
+    def test_db_cleanup_uses_open_database(self):
+        app = read("LawnchairApp.kt")
+        controller = (ROOT / "src/com/android/launcher3/model/ModelDbController.java").read_text()
+        self.assertIn("openDbName != InvariantDeviceProfile.INSTANCE.get(this).dbFile", app)
+        self.assertIn("app.cleanUpDatabases(mOpenHelper.getDatabaseName())", controller)
+        self.assertIn("LauncherDbMigration.prepareDatabase", controller)
+
+    def test_folder_cover_preserves_icon_appearance(self):
+        icon = (ROOT / "src/com/android/launcher3/folder/FolderIcon.java").read_text()
+        draw = icon.split("public void drawCoverIcon(Canvas canvas)", 1)[1].split("public void", 1)[0]
+        self.assertIn("if (mCoverDrawable == null) return;", draw)
+        self.assertIn("getPreviewAppearance().drawIcon(canvas, mCoverDrawable)", draw)
+        adaptive = (ROOT / "src/com/android/launcher3/dragndrop/FolderAdaptiveIcon.java").read_text()
+        self.assertIn("icon.drawCoverIcon(foregroundCanvas)", adaptive)
+
+    def test_gesture_exclusion_respects_mandatory_inset(self):
+        root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
+        self.assertIn("getHeight() - getBottomSystemGestureInset()", root)
+        self.assertIn("WindowInsets.Type.mandatorySystemGestures()", root)
+
+    def test_preview_build_keeps_existing_blur_and_identity(self):
+        build = (ROOT / "build.gradle").read_text()
+        self.assertIn("implementation libs.hoko.blur", build)
+        self.assertNotIn("libs.shizuku", build)
+        self.assertNotIn("libs.blur.engine", build)
+        self.assertIn("automaticGenerationDuringBuild = false", build)
+        self.assertIn("app.lawnchair.preview", build)
+
+    def test_new_accessibility_and_cover_strings_are_localized(self):
+        for locale in ("values", "values-es"):
+            resources = ET.parse(ROOT / "lawnchair/res" / locale / "strings.xml")
+            for key in ("more_options", "back", "enable_cover_mode_description", "launch_cover_app"):
+                matches = resources.findall(f".//string[@name='{key}']")
+                self.assertEqual(1, len(matches), key)
+                self.assertTrue(matches[0].text.strip(), key)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

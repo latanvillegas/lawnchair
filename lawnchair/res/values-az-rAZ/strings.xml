@@ -124,7 +124,7 @@
     <string name="app_drawer_folder_settings">Tətbiq siyirməsi qovluğu</string>
     <string name="add_folder">Qovluq yarat</string>
     <string name="edit_folder">Qovluğu redaktə et</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="enable_cover_mode">Cover mode</string>
     <string name="disable_cover_mode">Disable cover mode</string>
     <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Əlavə et</string>
@@ -586,8 +586,8 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Əsas ekranın döndərilməsi</string>
     <string name="home_screen_rotation_description">Cihaz döndərildikdə əsas ekranın da döndərilməsinə icazə ver</string>
-    <string name="pan_to_move_icon_label">Səhifələri keçmək üçün əy</string>
-    <string name="pan_to_move_icon_description">Tətbiqləri və ya vidcetləri yenidən yerləşdirərkən səhifələr arasında keçmək üçün telefonu sola və ya sağa əyin</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Əyilmə həssaslığı</string>
     <string name="pan_to_move_sensor_unavailable">Hərəkət sensoru qeydiyyatdan keçirilə bilmədiyi üçün əyilmə ilə hərəkət funksiyası əlçatan deyil.</string>
     <string name="auto_updater_label">Yeniləmələri avtomatik yoxla</string>
@@ -860,4 +860,8 @@
     <string name="lawnchair_actions">Əməliyyatlar</string>
     <string name="lawnchair_action_failed">Əməliyyatı yerinə yetirmək mümkün olmadı</string>
     <string name="please_wait">Zəhmət olmasa gözləyin…</string>
+    <string name="what_to_apply_first">What to apply first</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="more_options">More options</string>
+    <string name="back">Back</string>
 </resources>

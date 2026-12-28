@@ -124,7 +124,7 @@
     <string name="app_drawer_folder_settings">Uygulama çekmecesi klasörü</string>
     <string name="add_folder">Klasör oluştur</string>
     <string name="edit_folder">Klasörü düzenle</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="enable_cover_mode">Cover mode</string>
     <string name="disable_cover_mode">Disable cover mode</string>
     <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Ekle</string>
@@ -195,8 +195,8 @@
     <string name="smartspace_calendar_description">Gregoryen olmayan takvim sistemlerinde tarihin gösterilmesine izin ver</string>
     <string name="workspace_increase_max_grid_size_label">Maksimum ızgara boyutu sınırını artır</string>
     <string name="workspace_increase_max_grid_size_description">Ana ekrandaki izin verilen maksimum ızgara boyutunu 10 &#xd7; 10\'dan 20 &#xd7; 20\'ye yükseltin</string>
-    <string name="always_use_default_home_page_label">Always use default home page</string>
-    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
+    <string name="always_use_default_home_page_label">Her zaman varsayılan ana sayfayı kullan</string>
+    <string name="always_use_default_home_page_description">Uygulama başlatıldığında, ana ekran sayfasında yukarı kaydırıldığında ve diğer uygulamalardan geri dönüldüğünde varsayılan ana sayfayı aç</string>
     <string name="always_reload_icons_label">Simgeleri her zaman yeniden yükle</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Bu, simgelerin düzenli olarak yenilenmesine neden olarak performansı olumsuz etkileyecektir. Simge paketi düzenli olarak güncellenmiyorsa bu özelliği kapatın.</string>
@@ -332,7 +332,7 @@
     <string name="icon_shape_clipboard_import_error">Pano geçerli bir simge şekli içermiyor</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Simge paketi</string>
-    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="get_more_icon_packs">Daha fazla simge edinin</string>
     <string name="fallback_icon_source_title">Fallback icon source</string>
     <string name="system_icons">Sistem simgeleri</string>
     <string name="force_monochrome_label">Tek renkliliği zorla</string>
@@ -346,7 +346,7 @@
     <string name="themed_icons_home_and_drawer_label">Ana ekran ve uygulama çekmecesi</string>
     <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">Desteklenen bir simge paketi bulunamadı</string>
-    <string name="advanced_icon_settings_title">Advanced icon settings</string>
+    <string name="advanced_icon_settings_title">Gelişmiş simge ayarları</string>
     <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
     <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
@@ -586,9 +586,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Ana ekranı döndür</string>
     <string name="home_screen_rotation_description">Cihaz döndürüldüğünde ana ekranın dönmesine izin ver</string>
-    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
-    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
-    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_icon_label">Sayfaları değiştirmek için eğ</string>
+    <string name="pan_to_move_icon_description">Öğeleri taşırken; önceki sayfaya geçmek için sola, sonraki sayfaya geçmek için sağa eğin</string>
+    <string name="pan_to_move_sensitivity_label">Eğme hassasiyeti</string>
     <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Güncellemeleri otomatik kontrol et</string>
     <string name="auto_updater_description">Hakkında ekranını açarken Deneysel güncellemeleri kontrol et</string>
@@ -730,10 +730,10 @@
     <string name="folder_preview_bg_color_label">Simge arka plan rengi</string>
     <string name="max_folder_columns">Maksimum klasör sütunu</string>
     <string name="max_folder_rows">Maksimum klasör satırı</string>
-    <string name="folder_animation_speed_label">Folder animation speed</string>
-    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_label">Klasör animasyon hızı</string>
+    <string name="folder_animation_speed_slow">Yavaş</string>
     <string name="folder_animation_speed_default">Varsayılan</string>
-    <string name="folder_animation_speed_fast">Fast</string>
+    <string name="folder_animation_speed_fast">Hızlı</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair, Son Kullanılanlar ekranı sağlayıcısı olarak ayarlanmadığı için bu ayarlar göz ardı edilecektir</string>
     <string name="quickstep_incompatible">Uyumsuz sistem entegrasyonu</string>
@@ -865,4 +865,8 @@
     <string name="lawnchair_actions">İşlemler</string>
     <string name="lawnchair_action_failed">İşlem tetiklenemedi</string>
     <string name="please_wait">Lütfen bekleyin…</string>
+    <string name="what_to_apply_first">What to apply first</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="more_options">Daha fazla</string>
+    <string name="back">Geri</string>
 </resources>

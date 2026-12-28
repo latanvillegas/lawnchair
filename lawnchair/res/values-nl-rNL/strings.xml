@@ -124,7 +124,7 @@
     <string name="app_drawer_folder_settings">Map app-lade</string>
     <string name="add_folder">Map aanmaken</string>
     <string name="edit_folder">Map bewerken</string>
-    <string name="enable_cover_mode">Omslagmodus inschakelen</string>
+    <string name="enable_cover_mode">Cover mode</string>
     <string name="disable_cover_mode">Omslagmodus uitschakelen</string>
     <string name="launch_cover_app">Omslag-app openen</string>
     <string name="add_label">Toevoegen</string>
@@ -586,8 +586,8 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Startscherm-rotatie</string>
     <string name="home_screen_rotation_description">Startscherm-rotatie toestaan wanneer het apparaat wordt gedraaid</string>
-    <string name="pan_to_move_icon_label">Kantelen om door pagina\'s te bladeren</string>
-    <string name="pan_to_move_icon_description">Kantel je telefoon naar links of rechts om tussen pagina\'s te bewegen tijdens het opnieuw inrichten van apps/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Kantelgevoeligheid</string>
     <string name="pan_to_move_sensor_unavailable">Niet beschikbaar omdat er geen bewegingssensor geregistreerd kon worden.</string>
     <string name="auto_updater_label">Automatisch op updates controleren</string>
@@ -860,4 +860,8 @@
     <string name="lawnchair_actions">Acties</string>
     <string name="lawnchair_action_failed">Actie activeren mislukt</string>
     <string name="please_wait">Wachten a.u.b...</string>
+    <string name="what_to_apply_first">What to apply first</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="more_options">Meer opties</string>
+    <string name="back">Terug</string>
 </resources>

@@ -124,7 +124,7 @@
     <string name="app_drawer_folder_settings">Φάκελοι συρταριού εφαρμογών</string>
     <string name="add_folder">Δημιουργία φακέλου</string>
     <string name="edit_folder">Επεξεργασία φακέλου</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="enable_cover_mode">Cover mode</string>
     <string name="disable_cover_mode">Disable cover mode</string>
     <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Προσθήκη</string>
@@ -586,8 +586,8 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Περιστροφή αρχικής οθόνης</string>
     <string name="home_screen_rotation_description">Να επιτρέπεται η περιστροφή της αρχικής οθόνης κατά την περιστροφή της συσκευής</string>
-    <string name="pan_to_move_icon_label">Κλίση για σάρωση σελίδων</string>
-    <string name="pan_to_move_icon_description">Κλίση του τηλεφώνου σας αριστερά ή δεξιά για μετακίνηση μεταξύ των σελίδων κατά την αναδιάταξη των εφαρμογών/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Ευαισθησία κλίσης</string>
     <string name="pan_to_move_sensor_unavailable">Η μετακίνηση με μετατόπιση δεν είναι διαθέσιμη, καθώς δεν κατέστη δυνατή η καταχώριση αισθητήρα κίνησης.</string>
     <string name="auto_updater_label">Αυτόματος έλεγχος για ενημερώσεις</string>
@@ -860,4 +860,8 @@
     <string name="lawnchair_actions">Ενέργειες</string>
     <string name="lawnchair_action_failed">Απέτυχε η ενεργοποίηση ενέργειας</string>
     <string name="please_wait">Παρακαλώ περιμένετε…</string>
+    <string name="what_to_apply_first">What to apply first</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="more_options">More options</string>
+    <string name="back">Πίσω</string>
 </resources>

@@ -58,4 +58,9 @@
     <string name="reshape_unthemed_icons_title">Adaptar la forma de los iconos sin tema</string>
     <string name="reshape_unthemed_icons_description">Añadiendo un fondo</string>
     <string name="background_lightness_label">Brillo del fondo</string>
+    <string name="more_options">Más opciones</string>
+    <string name="back">Atrás</string>
+    <string name="enable_cover_mode">Modo de portada</string>
+    <string name="enable_cover_mode_description">Toca para abrir la primera aplicación y desliza hacia arriba para abrir la carpeta</string>
+    <string name="launch_cover_app">Abrir aplicación de portada</string>
 </resources>
