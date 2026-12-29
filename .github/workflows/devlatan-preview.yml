@@ -85,13 +85,22 @@ jobs:
           if [[ -x /usr/bin/time ]]; then
             timer=(/usr/bin/time -v)
           fi
-          "${timer[@]}" ./gradlew --no-daemon --no-configuration-cache --profile --console=plain --stacktrace -PlawnchairPreview=true :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease | tee "$RUNNER_TEMP/preview-gradle.log"
+          # One authorized diagnostic build: INFO records cache keys/decisions without
+          # enabling Gradle DEBUG or publishing raw Kotlin/KSP reports as artifacts.
+          "${timer[@]}" ./gradlew --no-daemon --no-configuration-cache --profile --console=plain --stacktrace --info \
+            -PlawnchairPreview=true \
+            -Pkotlin.build.report.output=file -Pkotlin.build.report.include_compiler_arguments=false \
+            -Pkotlin.build.report.file.output_dir="$RUNNER_TEMP/preview-kotlin-reports" \
+            -Pksp.incremental.log=true \
+            :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease | tee "$RUNNER_TEMP/preview-gradle.log"
       - name: Report local Gradle profile and runner memory
         if: ${{ !cancelled() && (steps.gradle-build.outcome == 'success' || steps.gradle-build.outcome == 'failure') }}
         shell: bash
         run: |
           free -m
           python3 tests/previewUnitTests/gradle_profile_summary.py
+          python3 tests/previewUnitTests/gradle_invalidation_summary.py \
+            "$RUNNER_TEMP/preview-gradle.log" "$RUNNER_TEMP/preview-kotlin-reports" build/kspCaches
       - name: Verify JVM test results and select unsigned APK
         shell: bash
         run: |
