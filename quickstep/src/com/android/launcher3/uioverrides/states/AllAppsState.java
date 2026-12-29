@@ -22,6 +22,8 @@ import static com.android.launcher3.logging.StatsLogManager.LAUNCHER_STATE_ALLAP
 import android.content.Context;
 import android.graphics.Color;
 
+import app.lawnchair.theme.color.WorkspaceBackground;
+import app.lawnchair.theme.color.WorkspaceBackgroundMath;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import com.android.internal.jank.Cuj;
 import com.android.launcher3.DeviceProfile;
@@ -209,15 +211,26 @@ public class AllAppsState extends LauncherState {
     @Override
     public ScrimColors getWorkspaceScrimColor(Launcher launcher) {
         int backgroundColor;
-        if (!launcher.getDeviceProfile().shouldShowAllAppsOnSheet()) {
-            // Always use an opaque scrim if there's no sheet.
-            backgroundColor = ColorTokens.AllAppsScrimColor.resolveColor(launcher);
-        } else if (!Flags.allAppsBlur()) {
-            // If there's a sheet but no blur, use the old scrim color.
-            backgroundColor = LawnchairUtilsKt.getAllAppsBackgroundColor(launcher, 
-                ColorTokens.WidgetsPickerScrim.resolveColor(launcher));
+        int defaultScrim = ColorTokens.AllAppsScrimColor.resolveColor(launcher);
+        boolean sheet = launcher.getDeviceProfile().shouldShowAllAppsOnSheet();
+        if (LawnchairUtilsKt.isThemeManagedDrawer(launcher)) {
+            int drawerColor = LawnchairUtilsKt.getAllAppsBackgroundColor(launcher, defaultScrim);
+            if (!sheet || !Flags.allAppsBlur()) {
+                // The full-screen managed drawer must use its actual opaque theme color.
+                backgroundColor = drawerColor;
+            } else if (WorkspaceBackground.resolveColor(launcher) == drawerColor) {
+                // A sheet can retain its scrim opacity, but must not tint the matching pure canvas.
+                backgroundColor = WorkspaceBackgroundMath.withOpacity(
+                        drawerColor, Color.alpha(defaultScrim) / 255f);
+            } else {
+                // Keep the original wallpaper/custom canvas dimming behavior.
+                backgroundColor = defaultScrim;
+            }
+        } else if (!sheet || Flags.allAppsBlur()) {
+            backgroundColor = defaultScrim;
         } else {
-            backgroundColor = ColorTokens.AllAppsScrimColor.resolveColor(launcher);
+            backgroundColor = LawnchairUtilsKt.getAllAppsBackgroundColor(launcher,
+                    ColorTokens.WidgetsPickerScrim.resolveColor(launcher));
         }
         return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
     }

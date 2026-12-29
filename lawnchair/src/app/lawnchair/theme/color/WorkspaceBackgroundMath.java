@@ -15,11 +15,32 @@ public final class WorkspaceBackgroundMath {
         return isDark ? 0xff000000 : 0xffffffff;
     }
 
+    public static boolean isPureThemeColor(int color) {
+        return color == 0xff000000 || color == 0xffffffff;
+    }
+
     /** Keep pure opaque canvases behind All Apps; other backgrounds retain their fade. */
     public static float transitionProgressForState(int color, boolean homeState,
             boolean allAppsState) {
-        return homeState || (allAppsState && (color == 0xff000000 || color == 0xffffffff))
-                ? 1f : 0f;
+        return homeState || (allAppsState && isPureThemeColor(color)) ? 1f : 0f;
+    }
+
+    private static boolean isVisiblePureScrim(int color) {
+        return (color >>> 24) != 0 && isPureThemeColor(color | 0xff000000);
+    }
+
+    /** A transparent endpoint has no visible RGB; do not interpolate it into a pure scrim. */
+    public static boolean isPureScrimFade(int start, int end) {
+        return ((start >>> 24) == 0 && isVisiblePureScrim(end))
+                || ((end >>> 24) == 0 && isVisiblePureScrim(start));
+    }
+
+    /** Fade only alpha, preserving pure black/white at every intermediate frame. */
+    public static int interpolatePureScrimFade(int start, int end, float fraction) {
+        if (fraction <= 0f) return start;
+        if (fraction >= 1f) return end;
+        return (start >>> 24) == 0 ? withOpacity(end, fraction)
+                : withOpacity(start, 1f - fraction);
     }
 
     /** Contrast against the representative wallpaper color, not individual wallpaper pixels. */

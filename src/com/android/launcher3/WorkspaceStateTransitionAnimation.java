@@ -220,9 +220,16 @@ public class WorkspaceStateTransitionAnimation {
             StateAnimationConfig config) {
         LauncherRootView root = mLauncher.getRootView();
         if (root.hasWorkspaceBackground()) {
+            float target = root.getWorkspaceBackgroundProgressForState(state);
+            LauncherState stableState = mLauncher.getStateManager().getCurrentStableState();
+            if (root.hasPureWorkspaceBackground() && target == 1f
+                    && root.getWorkspaceBackgroundProgressForState(stableState) == 1f) {
+                // Even a cancelled/reversed drawer gesture must not fade the shared opaque canvas.
+                root.getWorkspaceBackgroundProgress().updateValue(1f);
+                return;
+            }
             setter.setFloat(root.getWorkspaceBackgroundProgress(), AnimatedFloat.VALUE,
-                    root.getWorkspaceBackgroundProgressForState(state),
-                    config.getInterpolator(ANIM_SCRIM_FADE, LINEAR));
+                    target, config.getInterpolator(ANIM_SCRIM_FADE, LINEAR));
         }
     }
 

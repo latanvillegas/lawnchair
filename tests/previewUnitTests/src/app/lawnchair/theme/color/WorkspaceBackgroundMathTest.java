@@ -26,6 +26,24 @@ public class WorkspaceBackgroundMathTest {
         assertEquals(1f, WorkspaceBackgroundMath.transitionProgressForState(0xffffffff, true, false), 0f);
         assertEquals(1f, WorkspaceBackgroundMath.transitionProgressForState(0xffffffff, false, true), 0f);
         assertEquals(0f, WorkspaceBackgroundMath.transitionProgressForState(0xffffffff, false, false), 0f);
+        // Closing and opening must fade alpha, never blend white into transparent black.
+        for (int color : new int[] {0xffffffff, 0xff000000, 0x66ffffff, 0x66000000}) {
+            assertTrue(WorkspaceBackgroundMath.isPureScrimFade(color, 0));
+            assertTrue(WorkspaceBackgroundMath.isPureScrimFade(0, color));
+            for (int frame = 1; frame < 100; frame++) {
+                float fraction = frame / 100f;
+                int exit = WorkspaceBackgroundMath.interpolatePureScrimFade(color, 0, fraction);
+                int enter = WorkspaceBackgroundMath.interpolatePureScrimFade(0, color, fraction);
+                assertEquals(color & 0x00ffffff, exit & 0x00ffffff);
+                assertEquals(color & 0x00ffffff, enter & 0x00ffffff);
+                assertEquals(WorkspaceBackgroundMath.withOpacity(color, 1f - fraction), exit);
+                assertEquals(WorkspaceBackgroundMath.withOpacity(color, fraction), enter);
+            }
+            assertEquals(0, WorkspaceBackgroundMath.interpolatePureScrimFade(color, 0, 1f));
+            assertEquals(color, WorkspaceBackgroundMath.interpolatePureScrimFade(0, color, 1f));
+        }
+        assertFalse(WorkspaceBackgroundMath.isPureScrimFade(0xff123456, 0));
+        assertFalse(WorkspaceBackgroundMath.isPureScrimFade(0xff000000, 0xffffffff));
         // Recents and other states continue using the original fade.
         assertEquals(0f, WorkspaceBackgroundMath.transitionProgressForState(0xff000000, false, false), 0f);
         // Explicit translucent, transparent and other custom backgrounds keep their original behavior.

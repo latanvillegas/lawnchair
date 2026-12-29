@@ -326,12 +326,26 @@ class AmoledDrawerTransitionContract(unittest.TestCase):
         launcher = read("LawnchairLauncher.kt")
         self.assertIn("WorkspaceBackgroundMath.transitionProgressForState(mWorkspaceBackgroundColor,", root)
         self.assertIn("state == LauncherState.ALL_APPS", root)
-        self.assertIn("allAppsState && (color == 0xff000000 || color == 0xffffffff)", policy)
+        self.assertIn("allAppsState && isPureThemeColor(color)", policy)
+        self.assertIn("return color == 0xff000000 || color == 0xffffffff", policy)
         # Both animated and direct/gesture-completion paths must use the same policy.
         self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", animation)
         self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", launcher)
         self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", animation)
         self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", launcher)
+
+    def test_pure_drawer_transition_keeps_canvas_and_scrim_color(self):
+        animation = (ROOT / "src/com/android/launcher3/WorkspaceStateTransitionAnimation.java").read_text()
+        self.assertIn("root.hasPureWorkspaceBackground() && target == 1f", animation)
+        self.assertIn("root.getWorkspaceBackgroundProgress().updateValue(1f)", animation)
+        state = (ROOT / "quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java").read_text()
+        self.assertIn("LawnchairUtilsKt.isThemeManagedDrawer(launcher)", state)
+        self.assertIn("WorkspaceBackground.resolveColor(launcher) == drawerColor", state)
+        self.assertIn("drawerColor, Color.alpha(defaultScrim) / 255f", state)
+        evaluator = (ROOT / "src/com/android/launcher3/views/ScrimColorsEvaluator.kt").read_text()
+        self.assertIn("WorkspaceBackgroundMath.isPureScrimFade(start, end)", evaluator)
+        self.assertIn("WorkspaceBackgroundMath.interpolatePureScrimFade(start, end, fraction)", evaluator)
+        self.assertIn("argbEvaluator.evaluate(fraction, start, end)", evaluator)
 
 
 class IndependentAmoledSettingsContract(unittest.TestCase):

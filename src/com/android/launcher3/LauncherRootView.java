@@ -197,6 +197,10 @@ public class LauncherRootView extends InsettableFrameLayout {
         return Color.alpha(mWorkspaceBackgroundColor) != 0;
     }
 
+    public boolean hasPureWorkspaceBackground() {
+        return WorkspaceBackgroundMath.isPureThemeColor(mWorkspaceBackgroundColor);
+    }
+
     public static float workspaceBackgroundProgressForState(LauncherState state) {
         return state == LauncherState.NORMAL || state == LauncherState.SPRING_LOADED
                 || state == LauncherState.EDIT_MODE || state == LauncherState.HINT_STATE

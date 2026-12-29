@@ -18,6 +18,7 @@ package com.android.launcher3.views
 
 import android.animation.ArgbEvaluator
 import android.animation.TypeEvaluator
+import app.lawnchair.theme.color.WorkspaceBackgroundMath
 
 /** TypeEvaluator that interpolates between [ScrimColors]. */
 object ScrimColorsEvaluator : TypeEvaluator<ScrimColors> {
@@ -30,12 +31,11 @@ object ScrimColorsEvaluator : TypeEvaluator<ScrimColors> {
         endValue: ScrimColors,
     ): ScrimColors =
         ScrimColors(
-            backgroundColor =
-                argbEvaluator.evaluate(
-                    fraction,
-                    startValue.backgroundColor,
-                    endValue.backgroundColor,
-                ) as Int,
+            backgroundColor = evaluateBackground(
+                fraction,
+                startValue.backgroundColor,
+                endValue.backgroundColor,
+            ),
             foregroundColor =
                 argbEvaluator.evaluate(
                     fraction,
@@ -43,4 +43,11 @@ object ScrimColorsEvaluator : TypeEvaluator<ScrimColors> {
                     endValue.foregroundColor,
                 ) as Int,
         )
+
+    private fun evaluateBackground(fraction: Float, start: Int, end: Int): Int =
+        if (WorkspaceBackgroundMath.isPureScrimFade(start, end)) {
+            WorkspaceBackgroundMath.interpolatePureScrimFade(start, end, fraction)
+        } else {
+            argbEvaluator.evaluate(fraction, start, end) as Int
+        }
 }
