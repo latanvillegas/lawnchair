@@ -167,14 +167,15 @@ fun HomeScreenPreferences(
         ) {
             val background by prefs2.workspaceBackgroundColor.getAdapter()
             ColorPreference(preference = prefs2.workspaceBackgroundColor)
-            SliderPreference(
-                label = stringResource(R.string.workspace_background_opacity),
-                adapter = prefs2.workspaceBackgroundOpacity.getAdapter(),
-                valueRange = 0f..1f,
-                step = 0.01f,
-                showAsPercentage = true,
-                enabled = background is ColorOption.CustomColor,
-            )
+            if (background is ColorOption.CustomColor) {
+                SliderPreference(
+                    label = stringResource(R.string.workspace_background_opacity),
+                    adapter = prefs2.workspaceBackgroundOpacity.getAdapter(),
+                    valueRange = 0f..1f,
+                    step = 0.01f,
+                    showAsPercentage = true,
+                )
+            }
             ClickablePreference(
                 label = stringResource(R.string.workspace_background_reset),
                 onClick = prefs2::resetWorkspaceBackground,

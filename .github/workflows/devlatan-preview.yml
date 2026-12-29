@@ -2,7 +2,7 @@ name: Devlatan Preview APK
 
 # Trigger once when this workflow is introduced/updated on this exact branch.
 # A normal source push does not implicitly start another Preview.
-# Preview checkpoint: restore advanced icon settings in Spanish (6c807cf0).
+# Preview checkpoint: authorized original theme modes and pure adaptive surfaces (f17233c6), Android 13+.
 on:
   push:
     branches: [devlatan]
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
+    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan' && github.event.head_commit.message != 'Recover authorized Preview 52415909697 with binary manifest verification'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -99,7 +99,15 @@ jobs:
 
   sign-preview:
     needs: build
-    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
+    if: >-
+      always() && github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan' &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && (github.event.head_commit.message == 'Recover authorized Preview 52415909697 with binary manifest verification' && github.event.before == '0462f5b086212d4fd4677d555071e92b135d340b')))
+    permissions:
+      actions: read
+      contents: read
+    env:
+      APK_SOURCE_SHA: ${{ needs.build.result == 'skipped' && '8d76cf9c61dbbac5c55a77a0e6ca73f3b9879448' || github.sha }}
+      APK_SOURCE_RUN: ${{ needs.build.result == 'skipped' && '52415909697' || github.run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -107,10 +115,46 @@ jobs:
         with:
           distribution: zulu
           java-version: '21'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Download current build input
+        if: needs.build.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: preview-unsigned-${{ github.run_id }}
           path: ${{ runner.temp }}/preview-input
+      - name: Verify original recovery artifact provenance
+        if: needs.build.result == 'skipped'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52415909697" | jq -e '
+            .id == 52415909697 and .head_branch == "devlatan"
+            and .head_sha == "8d76cf9c61dbbac5c55a77a0e6ca73f3b9879448"
+            and .status == "completed" and .conclusion == "failure"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52415909697/jobs?filter=latest" | jq -e '
+            any(.jobs[]; .name == "build" and .conclusion == "success")'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18101276533" | jq -e '
+            .id == 18101276533 and .name == "preview-unsigned-52415909697"
+            and .expired == false and .workflow_run.id == 52415909697
+            and .workflow_run.head_sha == "8d76cf9c61dbbac5c55a77a0e6ca73f3b9879448"
+            and .digest == "sha256:5ca2f3db3a98e51615d3d988d568f641dc91dc204c4ae16e08d8c9cf8f8eee22"'
+      - name: Download only the original unsigned APK
+        if: needs.build.result == 'skipped'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: preview-unsigned-52415909697
+          run-id: 52415909697
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/preview-input
+      - name: Confirm recovered APK SHA-256
+        if: needs.build.result == 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' '34d00e1d2f33b1f5df286d092c32c2367ed355e00e7f3539dfc3096610784a58' "$RUNNER_TEMP/preview-input/unsigned.apk" | sha256sum -c -
       - name: Locate and verify pinned signing tools
         shell: bash
         run: |
@@ -160,9 +204,11 @@ jobs:
           keytool -exportcert -alias preview -keystore "$work/preview.p12"             -storetype PKCS12 -storepass:env PREVIEW_PASS -file "$work/cert.der"
           expected="$(sha256sum "$work/cert.der" | cut -d' ' -f1)"
           "$tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/preview-input/unsigned.apk" "$work/aligned.apk"
-          "$tools/apksigner" sign --ks "$work/preview.p12" --ks-type PKCS12             --ks-key-alias preview --ks-pass env:PREVIEW_PASS --key-pass env:PREVIEW_PASS             --v4-signing-enabled false --out "$out/app-release.apk" "$work/aligned.apk"
+          "$tools/apksigner" sign --ks "$work/preview.p12" --ks-type PKCS12             --ks-key-alias preview --ks-pass env:PREVIEW_PASS --key-pass env:PREVIEW_PASS             --min-sdk-version 24 --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$out/app-release.apk" "$work/aligned.apk"
           unset PREVIEW_PASS
-          "$tools/apksigner" verify --verbose --print-certs "$out/app-release.apk" | tee "$work/cert-report.txt"
+          "$tools/apksigner" verify --verbose "$out/app-release.apk"
+          # Verify both schemes across API 24+ without changing the APK manifest minSdk.
+          "$tools/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$out/app-release.apk" | tee "$work/cert-report.txt"
           grep -Fx 'Number of signers: 1' "$work/cert-report.txt"
           grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$work/cert-report.txt"
           grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' "$work/cert-report.txt"
@@ -179,11 +225,36 @@ jobs:
           "$tools/zipalign" -c -P 16 -v 4 "$out/app-release.apk"
           "$tools/aapt2" dump badging "$out/app-release.apk" > "$work/badging.txt"
           grep -E "^package: name='app\.lawnchair\.preview' versionCode='1600020100'" "$work/badging.txt"
-          ! grep -q 'application-debuggable' "$work/badging.txt"
+          if grep -q 'application-debuggable' "$work/badging.txt"; then
+            echo "::error::Preview APK is debuggable"
+            exit 1
+          fi
           python3 - "$out/app-release.apk" <<'PY'
           import struct, sys, zipfile
           count = 0
           with zipfile.ZipFile(sys.argv[1]) as apk:
+              # Read minSdkVersion from the binary AndroidManifest.xml resource map.
+              manifest = apk.read("AndroidManifest.xml")
+              resource_ids = ()
+              min_sdks = []
+              pos = struct.unpack_from("<H", manifest, 2)[0]
+              while pos + 8 <= len(manifest):
+                  kind, header_size, chunk_size = struct.unpack_from("<HHI", manifest, pos)
+                  assert 8 <= header_size <= chunk_size and pos + chunk_size <= len(manifest), "Invalid manifest chunk"
+                  if kind == 0x0180:
+                      resource_ids = tuple(v[0] for v in struct.iter_unpack("<I", manifest[pos+header_size:pos+chunk_size]))
+                  elif kind == 0x0102:
+                      attr_start, attr_size, attr_count = struct.unpack_from("<HHH", manifest, pos+24)
+                      assert attr_size >= 20
+                      for i in range(attr_count):
+                          offset = pos + 16 + attr_start + i * attr_size
+                          attr_id = struct.unpack_from("<I", manifest, offset+4)[0]
+                          if attr_id < len(resource_ids) and resource_ids[attr_id] == 0x0101020c:
+                              assert manifest[offset+15] in (0x10, 0x11), "minSdkVersion must be integer"
+                              min_sdks.append(struct.unpack_from("<I", manifest, offset+16)[0])
+                  pos += chunk_size
+              assert min_sdks == [33], ("Expected Android 13+ minSdk", min_sdks)
+              print("Binary manifest minSdk 33 PASS")
               for name in apk.namelist():
                   if not name.startswith(("lib/arm64-v8a/", "lib/x86_64/")) or not name.endswith(".so"):
                       continue
@@ -208,7 +279,9 @@ jobs:
           digest="$(sha256sum "$out/app-release.apk" | cut -d' ' -f1)"
           {
             echo "### Verified Preview"
-            echo "APK source commit: $GITHUB_SHA"
+            echo "APK source commit: $APK_SOURCE_SHA"
+            echo "APK source run: $APK_SOURCE_RUN"
+            echo "Signing workflow commit: $GITHUB_SHA"
             echo "Package: app.lawnchair.preview"
             echo "Signer: RSA 3072 PKCS12 (ephemeral)"
             echo "Certificate SHA-256: $actual"

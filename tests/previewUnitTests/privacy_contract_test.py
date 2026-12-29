@@ -1,5 +1,6 @@
 """Source-level contract checks (not a substitute for device traffic tests)."""
 from pathlib import Path
+import re
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -130,8 +131,6 @@ class PrivacyContractTest(unittest.TestCase):
             "config_default_show_scrollbar",
             "config_default_show_top_shadow",
             "config_default_enable_font_selection",
-            "config_default_enable_smartspace",
-            "config_default_show_suggested_apps_at_drawer_top",
             "config_default_always_use_default_home_page",
         ):
             self.assertEqual("false", config.find(f".//bool[@name='{name}']").text, name)
@@ -143,40 +142,30 @@ class PrivacyContractTest(unittest.TestCase):
         self.assertIn("FeedbackLevel.NO_FEEDBACK.ordinal,", prefs)
         self.assertIn('BoolPref("pref_enableGnc", isGestureNavContractCompatible, recreate)', prefs)
         prefs2 = read("preferences2/PreferenceManager2.kt")
-        for key in ("work_profile_tab_container_background", "enable_global_prediction",
+        for key in ("work_profile_tab_container_background",
                     "enable_wallpaper_depth_effect", "show_deck_layout"):
             self.assertIn(f'key = booleanPreferencesKey(name = "{key}"),\n        defaultValue = false,', prefs2)
 
-    def test_smartspace_providers_pause_when_screen_is_off(self):
+    def test_interactive_screen_flow_releases_receiver(self):
         flow = read("util/FlowUtils.kt")
         self.assertIn("fun interactiveScreenFlow(context: Context): Flow<Boolean>", flow)
         self.assertIn("powerManager?.isInteractive == true", flow)
         self.assertIn("addAction(Intent.ACTION_SCREEN_OFF)", flow)
         self.assertIn("addAction(Intent.ACTION_SCREEN_ON)", flow)
         self.assertIn("awaitClose { appContext.unregisterReceiver(receiver) }", flow)
-        provider = read("smartspace/provider/SmartspaceProvider.kt")
-        self.assertIn("interactiveScreenFlow(context)", provider)
-        self.assertIn(".flatMapLatest { interactive ->", provider)
-        self.assertIn("emptyFlow()", provider)
-        self.assertIn("SharingStarted.WhileSubscribed()", provider)
-        self.assertIn("scope.cancel()", provider)
-        self.assertIn("val dataSources by lazy", provider)
-        host = read("HeadlessWidgetsManager.kt")
-        self.assertIn("interactiveScreenFlow(context)", host)
-        self.assertIn(".onEach(::updateListening)", host)
-        self.assertIn("host.stopListening()", host)
-        self.assertIn("updateListening(false)", host)
 
-    def test_smartspace_clock_pauses_and_ticks_by_minute(self):
-        clock = read("smartspace/IcuDateTextView.kt")
-        self.assertIn("powerManager?.isInteractive == true", clock)
-        self.assertIn("if (!canUpdateTime()) return", clock)
-        self.assertIn("60_000L - System.currentTimeMillis() % 60_000L", clock)
-        self.assertIn("Intent.ACTION_SCREEN_OFF", clock)
-        self.assertIn("Intent.ACTION_SCREEN_ON", clock)
-        self.assertIn("handler?.removeCallbacks(ticker)", clock)
-        self.assertIn("override fun onDetachedFromWindow()", clock)
-        self.assertNotIn("uptimeMillis + (1000", clock)
+    def test_smartspace_removed(self):
+        for path in ("smartspace/provider/SmartspaceProvider.kt", "HeadlessWidgetsManager.kt", "nexuslauncher/SmartspaceQsb.kt"):
+            self.assertFalse((SRC / path).exists(), path)
+        self.assertNotIn("smartspacer", (ROOT / "build.gradle").read_text().lower())
+        self.assertNotIn("smartspace", read("preferences2/PreferenceManager2.kt").lower())
+
+    def test_first_row_not_reserved(self):
+        model = ROOT / "src/com/android/launcher3/model"
+        for path in ("LoaderCursor.java", "DatabaseHelper.java", "data/WorkspaceData.kt",
+                     "GridSizeMigrationLogic.kt", "GridSizeMigrationDBController.java"):
+            self.assertNotIn("enablesmartspace", (model / path).read_text().lower())
+        self.assertNotIn("Cleaning up first row", (model / "DatabaseHelper.java").read_text())
 
     def test_localized_settings_and_index(self):
         names = {"privacy_network_title", "privacy_web_suggestions", "privacy_crash_upload",
@@ -196,9 +185,9 @@ class FeaturePruningContract(unittest.TestCase):
     def test_preferences_cannot_be_restored_as_enabled(self):
         prefs = read("preferences2/PreferenceManager2.kt")
         for key, expected in {
-            "pref_show_hotseat": "false", "enable_smartspace": "false",
-            "hide_app_drawer_search_bar": "true", "enable_global_prediction": "false",
-            "show_suggested_apps_at_drawer_top": "false", "auto_show_keyboard_in_drawer": "false",
+            "pref_show_hotseat": "false",
+            "hide_app_drawer_search_bar": "true",
+            "auto_show_keyboard_in_drawer": "false",
             "enable_wallpaper_depth_effect": "false",
         }.items():
             block = prefs.split(f'name = "{key}"', 1)[1].split("\n    )", 1)[0]
@@ -218,15 +207,16 @@ class FeaturePruningContract(unittest.TestCase):
             self.assertIn("launcher.animateToAllApps()", read("gestures/handlers/" + handler))
             self.assertNotIn("showKeyboard()", read("gestures/handlers/" + handler))
 
-    def test_widget_hosts_and_entry_points_disabled(self):
-        self.assertIn("WIDGETS_ENABLED = false", read("PrunedFeatures.java"))
+    def test_widget_hosts_and_entry_points_removed(self):
         for path in (
             "src/com/android/launcher3/widget/LauncherWidgetHolder.java",
             "src/com/android/launcher3/model/WidgetsModel.java",
             "quickstep/src/com/android/launcher3/uioverrides/QuickstepWidgetHolder.java",
             "quickstep/src/com/android/launcher3/uioverrides/QuickstepAppWidgetHostProvider.kt",
+            "src/com/android/launcher3/widget/picker/WidgetsFullSheet.java",
+            "modules/widgetpicker/build.gradle.kts",
         ):
-            self.assertIn("PrunedFeatures", (ROOT / path).read_text())
+            self.assertFalse((ROOT / path).exists(), path)
         manifest = (ROOT / "AndroidManifest-common.xml").read_text()
         self.assertNotIn("CONFIRM_PIN_APPWIDGET", manifest)
         self.assertIn("CONFIRM_PIN_SHORTCUT", manifest)
@@ -236,15 +226,84 @@ class FeaturePruningContract(unittest.TestCase):
         loader = (ROOT / "src/com/android/launcher3/model/WorkspaceItemProcessor.kt").read_text()
         self.assertIn("Favorites.ITEM_TYPE_CUSTOM_APPWIDGET -> Unit", loader)
         self.assertIn('filterNot { it.identifier == "widgets" }', read("ui/popup/LauncherOptionsPopup.kt"))
-        self.assertIn("if (!PrunedFeatures.WIDGETS_ENABLED) return emptyFlow()", read("HeadlessWidgetsManager.kt"))
+        self.assertNotIn("openWidgetPicker", (ROOT / "src/com/android/launcher3/Launcher.java").read_text())
+        self.assertNotIn("widgetpicker", (ROOT / "settings.gradle").read_text())
+        shortcut = (ROOT / "src/com/android/launcher3/shortcuts/ShortcutRequest.java").read_text()
+        self.assertIn("new ShortcutQuery()", shortcut)
+        self.assertNotIn("WIDGETS_ENABLED", shortcut)
 
-    def test_predictions_are_empty_and_not_registered(self):
-        delegate = read("predictions/LawnchairModelDelegate.kt")
-        self.assertIn("PredictedContainerInfo(state.containerId, emptyList())", delegate)
-        self.assertIn("override fun recreatePredictors() = Unit", delegate)
-        self.assertNotIn("LawnchairAppPredictor(context)", delegate)
-        parent = (ROOT / "quickstep/src/com/android/launcher3/model/QuickstepModelDelegate.java").read_text()
-        self.assertNotIn("LOGS_CONSUMER.add(mAppEventProducer)", parent)
+    def test_pinned_shortcuts_preserve_shared_preview_and_drag(self):
+        source = ROOT / "src/com/android/launcher3"
+        confirm = (source / "dragndrop/AddItemActivity.java").read_text()
+        drag = (source / "dragndrop/PinItemDragListener.java").read_text()
+        cell = (source / "widget/WidgetCell.java").read_text()
+        preview = (source / "widget/DatabaseWidgetPreviewLoader.java").read_text()
+        self.assertIn("new WidgetItem(shortcutInfo,", confirm)
+        self.assertIn("REQUEST_TYPE_SHORTCUT", drag)
+        self.assertIn("getWidgetSizePx(mActivity.getDeviceProfile(), 1, 1)", cell)
+        self.assertNotIn("WidgetPreviewContainerSize", cell)
+        self.assertIn("generateShortcutPreview(item.activityInfo", preview)
+
+    def test_removed_widget_paths_do_not_restart_on_launch_or_restore(self):
+        source = ROOT / "src/com/android/launcher3"
+        for path in ("Launcher.java", "model/ItemInstallQueue.java", "provider/RestoreDbTask.java"):
+            content = (source / path).read_text()
+            for symbol in ("allocateAppWidgetId(", "bindAppWidgetIdIfAllowed(", "new AppWidgetHost("):
+                self.assertNotIn(symbol, content, path)
+        quickstep = (ROOT / "quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java").read_text()
+        self.assertNotIn("ro.launcher.depth.widget", quickstep)
+        self.assertNotIn("onWidgetsTransition(", quickstep)
+
+    def test_structural_removal_keeps_hotseat_layout_and_desktop_contracts(self):
+        self.assertIn("import androidx.annotation.StringRes", read("hotseat/HotseatMode.kt"))
+        builder = (ROOT / "src/com/android/launcher3/util/LauncherLayoutBuilder.kt").read_text()
+        self.assertNotIn("TAG_APPWIDGET", builder)
+        self.assertNotIn("fun putWidget(", builder)
+        for method in ("fun putApp(", "fun putShortcut(", "fun putFolder("):
+            self.assertIn(method, builder)
+        quickstep = ROOT / "quickstep/res"
+        ns = "{http://schemas.android.com/apk/res/android}"
+        ids = ET.parse(quickstep / "values/ids.xml")
+        self.assertIsNotNone(ids.find(".//item[@type='id'][@name='desktop_content']"))
+        layout = ET.parse(quickstep / "layout/task_desktop.xml")
+        content = layout.find(".//com.android.quickstep.views.DesktopTaskContentView")
+        self.assertIsNotNone(content)
+        self.assertEqual("@id/desktop_content", content.get(ns + "id"))
+        self.assertIsNotNone(content.find(f"View[@{ns}id='@+id/background']"))
+        for override in (ROOT / "lawnchair/res").glob("layout*/task_desktop.xml"):
+            self.fail(f"Obsolete desktop layout overrides canonical Quickstep layout: {override}")
+
+    def test_removed_widget_builder_has_no_production_callers(self):
+        # Cover all application Java/Kotlin source roots, not just the builder itself.
+        source_roots = (
+            "src", "src_plugins", "src_flags", "src_shortcuts_overrides",
+            "compose/facade/core", "compose/facade/enabled", "compose/features",
+            "lawnchair/src", "tests/shared",
+            "quickstep/src", "quickstep/dagger", "quickstep/recents_ui_overrides/src",
+            "quickstep/src_protolog",
+        )
+        obsolete = re.compile(r"\bputWidget\s*\(|\bTAG_APPWIDGET\b")
+        violations = []
+        for directory in source_roots:
+            for path in (ROOT / directory).rglob("*"):
+                if path.suffix not in (".kt", ".java") or not path.is_file():
+                    continue
+                if obsolete.search(path.read_text(encoding="utf-8")):
+                    violations.append(str(path.relative_to(ROOT)))
+        self.assertEqual([], violations)
+
+        exporter = (ROOT / "src/com/android/launcher3/util/LayoutImportExportHelper.kt").read_text()
+        for method in ("putApp(", "putShortcut(", "putFolder("):
+            self.assertIn(method, exporter)
+        self.assertNotIn("LauncherAppWidgetInfo", exporter)
+
+    def test_prediction_engines_removed(self):
+        self.assertFalse((SRC / "predictions").is_dir() and any((SRC / "predictions").iterdir()))
+        base = ROOT / "quickstep/src/com/android/launcher3"
+        for path in ("model/QuickstepModelDelegate.java", "model/WidgetPredictionsRequester.java",
+                     "hybridhotseat/HotseatPredictionController.java", "appprediction/PredictionRowView.java"):
+            self.assertFalse((base / path).exists(), path)
+        self.assertNotIn("PACKAGE_USAGE_STATS", (ROOT / "lawnchair/AndroidManifest.xml").read_text())
 
     def test_removed_features_not_in_settings(self):
         dashboard = read("ui/preferences/destinations/PreferencesDashboard.kt")
@@ -267,12 +326,71 @@ class AmoledDrawerTransitionContract(unittest.TestCase):
         launcher = read("LawnchairLauncher.kt")
         self.assertIn("WorkspaceBackgroundMath.transitionProgressForState(mWorkspaceBackgroundColor,", root)
         self.assertIn("state == LauncherState.ALL_APPS", root)
-        self.assertIn("allAppsState && color == 0xff000000", policy)
+        self.assertIn("allAppsState && (color == 0xff000000 || color == 0xffffffff)", policy)
         # Both animated and direct/gesture-completion paths must use the same policy.
         self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", animation)
         self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", launcher)
         self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", animation)
         self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", launcher)
+
+
+class IndependentAmoledSettingsContract(unittest.TestCase):
+    def test_standard_theme_keys_and_pure_surfaces_in_both_modes(self):
+        theme = read("ui/preferences/components/ThemePreference.kt")
+        for choice, key in (("LIGHT", "light"), ("DARK", "dark"), ("SYSTEM", "system")):
+            self.assertIn(f'const val {choice} = "{key}"', theme)
+            self.assertIn(f"ListPreferenceEntry(ThemeChoice.{choice})", theme)
+        self.assertIn("R.string.theme_dark", theme)
+        self.assertIn("R.string.theme_system_default", theme)
+        self.assertNotIn("R.string.workspace_background_amoled", theme)
+        self.assertEqual(3, theme.count("ListPreferenceEntry(ThemeChoice."))
+        compose = read("theme/ComposeColorScheme.kt")
+        self.assertIn("if (isDark) Color.Black else Color.White", compose)
+        self.assertEqual(2, compose.count(").withAmoledSurfaces(isDark)"))
+        self.assertIn("surfaceTint = Color.Transparent", compose)
+        tokens = read("theme/color/tokens/ColorTokens.kt")
+        self.assertIn("private val PureWhite = StaticColorToken(0xffffffff)", tokens)
+        self.assertIn("private val AmoledBlack = StaticColorToken(0xff000000)", tokens)
+        self.assertIn("val SurfaceLight = PureWhite", tokens)
+        styles = ET.parse(ROOT / "lawnchair/res/values/styles.xml")
+        for name, color in (("AppTheme", "white"), ("AppTheme.Dark", "black")):
+            style = styles.find(f".//style[@name='{name}']")
+            for attr in ("android:colorBackground", "android:colorBackgroundFloating"):
+                self.assertEqual(f"@android:color/{color}", style.find(f"item[@name='{attr}']").text)
+
+    def test_workspace_default_follows_theme_and_original_wallpaper_remains(self):
+        prefs = read("preferences2/PreferenceManager2.kt")
+        workspace = prefs.split("val workspaceBackgroundColor = preference(", 1)[1].split("val workspaceTextColor", 1)[0]
+        self.assertIn("defaultValue = ColorOption.SystemAccent as ColorOption", workspace)
+        self.assertIn("if (it.isPureThemeEndpoint) ColorOption.SystemAccent else it", workspace)
+        self.assertIn("else -> ColorOption.Default", workspace)
+        self.assertIn("values.remove(workspaceBackgroundColor.key)", workspace)
+        model = read("ui/preferences/components/colorpreference/ColorPreferenceModelList.kt")
+        self.assertIn("ColorOption.Default,\n                        { stringResource(R.string.workspace_background_original) }", model)
+        self.assertIn("ColorOption.SystemAccent,\n                        { stringResource(R.string.workspace_background_amoled) }", model)
+        source = read("theme/color/WorkspaceBackground.kt")
+        self.assertIn("WorkspaceBackgroundMath.pureThemeColor(Utilities.isDarkTheme(context))", source)
+        self.assertIn("if (option !is ColorOption.CustomColor) return 0", source)
+        self.assertIn("WorkspaceBackgroundMath.withOpacity", source)
+
+    def test_drawer_managed_colors_follow_theme_without_an_extra_preset(self):
+        prefs = read("preferences2/PreferenceManager2.kt")
+        drawer = prefs.split("val appDrawerBackgroundColor = preference(", 1)[1].split("val appDrawerSearchBarBackground", 1)[0]
+        self.assertIn("if (it.isPureThemeEndpoint) ColorOption.Default else it", drawer)
+        utils = read("util/LawnchairUtils.kt")
+        self.assertIn("option == ColorOption.SystemAccent || option == ColorOption.Default", utils)
+        self.assertIn("return WorkspaceBackgroundMath.pureThemeColor(isDark)", utils)
+        self.assertIn("if (isThemeManagedDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()", utils)
+        self.assertIn("if (Utilities.isDarkTheme(context)) Color.WHITE else Color.BLACK", utils)
+        for screen in ("HomeScreenPreferences", "AppDrawerPreferences"):
+            source = read(f"ui/preferences/destinations/{screen}.kt")
+            self.assertNotIn("onChange(ColorOption.CustomColor(Color.BLACK))", source)
+        scrim = read("views/LawnchairScrimView.kt")
+        self.assertIn("drawerOpacity = getAllAppsEffectiveOpacity(context)", scrim)
+        self.assertIn("drawerOpacity > 0f", scrim)
+        container = (ROOT / "src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java").read_text()
+        self.assertIn("LawnchairUtilsKt.getAllAppsEffectiveOpacity(mActivityContext)", container)
+        self.assertIn("mHeaderProtectionColor = managedTheme ? pureThemeColor", container)
 
 
 class LauncherPerformanceContract(unittest.TestCase):
@@ -295,7 +413,9 @@ class LauncherPerformanceContract(unittest.TestCase):
         launcher = read("LawnchairLauncher.kt")
         self.assertNotIn("refreshPredictionContainersFromModel", launcher)
         self.assertNotIn("bindPredictedContainerInfo", launcher)
-        self.assertIn("PREDICTIONS_ENABLED = false", read("PrunedFeatures.java"))
+        quickstep = (ROOT / "quickstep/src/com/android/launcher3/uioverrides/QuickstepLauncher.java").read_text()
+        self.assertNotIn("reapplyPredictionUi", quickstep)
+        self.assertNotIn("HotseatPredictionController", quickstep)
 
     def test_wallpaper_blur_uses_one_source_bitmap(self):
         root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
@@ -478,6 +598,61 @@ class SettingsRemovalContract(unittest.TestCase):
         self.assertNotIn("getThemedIconPacksInstalled", launcher)
 
 
+class SelectiveUpstreamContract(unittest.TestCase):
+    def test_restore_precedes_application_initialization(self):
+        app = read("LawnchairApp.kt")
+        self.assertIn("if (isMainProcess) LawnchairBackup.applyPendingRestore(this)", app)
+        self.assertIn("if (isMainProcess) LawnchairBackup.finishPendingRestore(this)", app)
+        self.assertLess(app.index("LawnchairBackup.applyPendingRestore(this)"), app.index("super.onCreate()"))
+        self.assertLess(app.index("super.onCreate()"), app.index("LawnchairBackup.finishPendingRestore(this)"))
+
+    def test_db_cleanup_uses_open_database(self):
+        app = read("LawnchairApp.kt")
+        controller = (ROOT / "src/com/android/launcher3/model/ModelDbController.java").read_text()
+        self.assertIn("openDbName != InvariantDeviceProfile.INSTANCE.get(this).dbFile", app)
+        self.assertIn("app.cleanUpDatabases(mOpenHelper.getDatabaseName())", controller)
+        self.assertIn("LauncherDbMigration.prepareDatabase", controller)
+
+    def test_folder_cover_preserves_icon_appearance(self):
+        icon = (ROOT / "src/com/android/launcher3/folder/FolderIcon.java").read_text()
+        draw = icon.split("public void drawCoverIcon(Canvas canvas)", 1)[1].split("public void", 1)[0]
+        self.assertIn("if (mCoverDrawable == null) return;", draw)
+        self.assertIn("getPreviewAppearance().drawIcon(canvas, mCoverDrawable)", draw)
+        adaptive = (ROOT / "src/com/android/launcher3/dragndrop/FolderAdaptiveIcon.java").read_text()
+        self.assertIn("icon.drawCoverIcon(foregroundCanvas)", adaptive)
+
+    def test_gesture_exclusion_respects_mandatory_inset(self):
+        root = (ROOT / "src/com/android/launcher3/LauncherRootView.java").read_text()
+        self.assertIn("getHeight() - getBottomSystemGestureInset()", root)
+        self.assertIn("WindowInsets.Type.mandatorySystemGestures()", root)
+
+    def test_preview_build_keeps_existing_blur_and_identity(self):
+        build = (ROOT / "build.gradle").read_text()
+        self.assertIn("implementation libs.hoko.blur", build)
+        self.assertNotIn("libs.shizuku", build)
+        self.assertNotIn("libs.blur.engine", build)
+        self.assertIn("automaticGenerationDuringBuild = false", build)
+        self.assertIn("app.lawnchair.preview", build)
+
+    def test_new_accessibility_and_cover_strings_are_localized(self):
+        for locale in ("values", "values-es"):
+            resources = ET.parse(ROOT / "lawnchair/res" / locale / "strings.xml")
+            for key in ("more_options", "back", "enable_cover_mode_description", "launch_cover_app"):
+                matches = resources.findall(f".//string[@name='{key}']")
+                self.assertEqual(1, len(matches), key)
+                self.assertTrue(matches[0].text.strip(), key)
+
+
+
+class ManualHotseatContract(unittest.TestCase):
+    def test_only_manual_hotseat_placement_remains(self):
+        self.assertFalse((ROOT / "quickstep/src/com/android/launcher3/hybridhotseat/HotseatEduController.java").exists())
+        self.assertNotIn("makeSpaceForHotseatMigration", (ROOT / "src/com/android/launcher3/CellLayout.java").read_text())
+        callbacks = (ROOT / "quickstep/src/com/android/launcher3/taskbar/TaskbarModelCallbacks.java").read_text()
+        self.assertIn("mHotseatItems.get(i)", callbacks)
+        self.assertNotIn("mPredictedItems", callbacks)
+
+
 class StableReleaseContractTest(unittest.TestCase):
     def test_release_registers_the_same_focused_jvm_suite(self):
         gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
@@ -494,7 +669,7 @@ class StableReleaseContractTest(unittest.TestCase):
         self.assertLess(guard, gradle.index("android {", guard))
         self.assertIn("throw new GradleException", gradle[guard:gradle.index("final def isReleaseBuild")])
         self.assertIn("else if (requireReleaseSigning)", gradle)
-        self.assertIn("storeType 'PKCS12'", gradle)
+        self.assertIn("storeType = 'PKCS12'", gradle)
 
     def test_production_signing_requires_both_apk_signature_schemes(self):
         gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
@@ -502,6 +677,7 @@ class StableReleaseContractTest(unittest.TestCase):
         self.assertIn("enableV2Signing = true", production)
         self.assertIn("enableV3Signing = true", production)
         workflow = (ROOT / ".github/workflows/mainlatan-release.yml").read_text(encoding="utf-8")
+        self.assertIn('verify --min-sdk-version 24 --verbose --print-certs', workflow)
         for scheme in ("v2", "v3"):
             self.assertIn(f"grep -Fx 'Verified using {scheme} scheme (APK Signature Scheme {scheme}): true'", workflow)
 
@@ -509,14 +685,15 @@ class StableReleaseContractTest(unittest.TestCase):
         gradle = (ROOT / "build.gradle").read_text(encoding="utf-8")
         self.assertIn('final def isReleaseBuild = requireReleaseSigning ||', gradle)
         self.assertIn('final def releaseName = requireReleaseSigning ? "Stable" : "Beta 1"', gradle)
-        self.assertIn("versionCode 16_00_02_01_00", gradle)
-        self.assertIn("applicationId(lawnchairPreview ? 'app.lawnchair.preview' : 'app.lawnchair')", gradle)
+        self.assertIn("versionCode = 16_00_02_01_00", gradle)
+        self.assertIn("applicationId = lawnchairPreview ? 'app.lawnchair.preview' : 'app.lawnchair'", gradle)
         workflow = (ROOT / ".github/workflows/mainlatan-release.yml").read_text(encoding="utf-8")
         self.assertIn(r"^package: name='app\.lawnchair' versionCode='1600020100' versionName='16\.Stable'([[:space:]]|$)", workflow)
         self.assertIn("988e8b1b5f32ad882df99c11a8ee43ac0763e807ce6e3602bcd2d5377299186d", workflow)
         self.assertIn('test "$expected" = "$actual"', workflow)
         self.assertIn("assert count > 0", workflow)
-
+        self.assertIn('assert min_sdks == [33]', workflow)
+        self.assertIn('minSdk = 33', gradle)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

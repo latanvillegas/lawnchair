@@ -72,10 +72,6 @@ public class PendingAddWidgetInfo extends PendingAddItemInfo {
         this.sourceContainer = this.container = container;
     }
 
-    public WidgetAddFlowHandler getHandler() {
-        return new WidgetAddFlowHandler(info);
-    }
-
     public Bundle getDefaultSizeOptions(Context context) {
         return WidgetSizes.getWidgetSizeOptions(context, componentName, spanX, spanY);
     }

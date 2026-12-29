@@ -24,7 +24,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.launcher3.R;
-import com.android.launcher3.appprediction.PredictionRowView;
 import com.android.launcher3.dragndrop.DragOptions.PreDragCondition;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
@@ -57,7 +56,6 @@ public final class TaskbarAllAppsController {
     // Application data models.
     private @NonNull AppInfo[] mApps = EMPTY_ARRAY;
     private int mAppsModelFlags;
-    private @NonNull List<ItemInfo> mPredictedApps = Collections.emptyList();
     private @Nullable List<ItemInfo> mZeroStateSearchSuggestions;
     private boolean mDisallowGlobalDrag;
     private boolean mDisallowLongClick;
@@ -99,19 +97,6 @@ public final class TaskbarAllAppsController {
 
     public void setDisallowLongClick(boolean disallowLongClick) {
         mDisallowLongClick = disallowLongClick;
-    }
-
-    /** Updates the current predictions. */
-    public void setPredictedApps(List<ItemInfo> predictedApps) {
-        mPredictedApps = predictedApps;
-        if (mAppsView != null) {
-            mAppsView.getFloatingHeaderView()
-                    .findFixedRowByType(PredictionRowView.class)
-                    .setPredictedApps(mPredictedApps);
-        }
-        if (mSearchSessionController != null) {
-            mSearchSessionController.setZeroStatePredictedItems(predictedApps);
-        }
     }
 
     /** Updates the current search suggestions. */
@@ -157,7 +142,6 @@ public final class TaskbarAllAppsController {
         // Initialize search session for All Apps.
         mSearchSessionController = TaskbarSearchSessionController.newInstance(mOverlayContext);
         mOverlayContext.setSearchSessionController(mSearchSessionController);
-        mSearchSessionController.setZeroStatePredictedItems(mPredictedApps);
         if (mZeroStateSearchSuggestions != null) {
             mSearchSessionController.setZeroStateSearchSuggestions(mZeroStateSearchSuggestions);
         }
@@ -179,9 +163,6 @@ public final class TaskbarAllAppsController {
         viewController.show(animate);
         mAppsView = mOverlayContext.getAppsView();
         mAppsView.getAppsStore().setApps(mApps, mAppsModelFlags, mPackageUserKeytoUidMap, false);
-        mAppsView.getFloatingHeaderView()
-                .findFixedRowByType(PredictionRowView.class)
-                .setPredictedApps(mPredictedApps);
         // 1 alternative that would be more work:
         // Create a shared drag layer between taskbar and taskbarAllApps so that when dragging
         // starts and taskbarAllApps can close, but the drag layer that the view is being dragged in

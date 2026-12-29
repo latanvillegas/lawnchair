@@ -25,7 +25,6 @@ import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.RemoveAnimationSettingsTracker;
 import com.android.launcher3.backuprestore.LauncherRestoreEventLogger;
-import com.android.launcher3.compose.core.widgetpicker.WidgetPickerComposeWrapper;
 import com.android.launcher3.folder.FolderNameSuggestionLoader;
 import com.android.launcher3.graphics.GridCustomizationsProxy;
 import com.android.launcher3.graphics.ThemeManager;
@@ -51,14 +50,11 @@ import com.android.launcher3.util.VibratorWrapper;
 import com.android.launcher3.util.WallpaperColorHints;
 import com.android.launcher3.util.window.RefreshRateTracker;
 import com.android.launcher3.util.window.WindowManagerProxy;
-import com.android.launcher3.widget.LauncherWidgetHolder.WidgetHolderFactory;
-import com.android.launcher3.widget.custom.CustomWidgetManager;
 import com.android.launcher3.widget.util.WidgetSizeHandler;
 
 import javax.inject.Named;
 
 import app.lawnchair.DeviceProfileOverrides;
-import app.lawnchair.HeadlessWidgetsManager;
 import app.lawnchair.LawnchairActivityCachingLogic;
 import app.lawnchair.NotificationManager;
 import app.lawnchair.data.folder.service.FolderService;
@@ -70,9 +66,7 @@ import app.lawnchair.font.googlefonts.GoogleFontsListing;
 import app.lawnchair.icons.iconpack.IconPackProvider;
 import app.lawnchair.icons.shape.IconShapeManager;
 import app.lawnchair.preferences.PreferenceManager;
-import app.lawnchair.predictions.LawnchairPredictionManager;
 import app.lawnchair.preferences2.PreferenceManager2;
-import app.lawnchair.smartspace.provider.SmartspaceProvider;
 import app.lawnchair.theme.ThemeProvider;
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreferenceModelList;
 import app.lawnchair.ui.preferences.data.liveinfo.LiveInformationManager;
@@ -90,7 +84,6 @@ import dagger.BindsInstance;
 public interface LauncherBaseAppComponent {
     DaggerSingletonTracker getDaggerSingletonTracker();
     ApiWrapper getApiWrapper();
-    CustomWidgetManager getCustomWidgetManager();
     DynamicResource getDynamicResource();
     InstallSessionHelper getInstallSessionHelper();
     ItemInstallQueue getItemInstallQueue();
@@ -117,13 +110,11 @@ public interface LauncherBaseAppComponent {
     GridCustomizationsProxy getGridCustomizationsProxy();
     FolderNameSuggestionLoader getFolderNameSuggestionLoader();
     LoaderCursorFactory getLoaderCursorFactory();
-    WidgetHolderFactory getWidgetHolderFactory();
     RefreshRateTracker getFrameRateProvider();
     InstantAppResolver getInstantAppResolver();
     DumpManager getDumpManager();
     StatsLogManager.StatsLogManagerFactory getStatsLogManagerFactory();
     ActivityContextComponent.Builder getActivityContextComponentBuilder();
-    WidgetPickerComposeWrapper getWidgetPickerComposeWrapper();
     WidgetSizeHandler getWidgetSizeHandler();
 
 
@@ -132,12 +123,9 @@ public interface LauncherBaseAppComponent {
     LawnchairWindowManagerProxy getLWMP();
     DeviceProfileOverrides getDPO();
     ThemeProvider getThemeProvider();
-    SmartspaceProvider getSmartspaceProvider();
-    HeadlessWidgetsManager getHeadlessWidgetsManager();
     NotificationManager getNotificationManager();
     ColorPreferenceModelList getColorPreferenceModelList();
     LiveInformationManager getLiveInformationManager();
-    LawnchairPredictionManager getLawnchairPredictionManager();
     PreferenceManager2 getPreferenceManager2();
     PreferenceManager getPreferenceManager();
     FontCache getFontCache();

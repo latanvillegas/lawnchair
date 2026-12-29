@@ -78,24 +78,24 @@ private fun delinearized(rgbComponent: Float): Int {
 }
 
 /**
- * Keep opaque dark surfaces black without changing the accent palette or interaction colors.
- * A transparent tint also prevents Material tonal elevation from recoloring the surface.
+ * Keep the standard theme's background surfaces pure in both modes.
+ * A transparent tint prevents Material tonal elevation from recoloring the surface.
+ * Accents, text, outlines, and interaction colors remain unchanged.
  */
-fun ColorScheme.withAmoledSurfaces(isDark: Boolean): ColorScheme = if (isDark) {
-    copy(
-        background = Color.Black,
-        surface = Color.Black,
-        surfaceBright = Color.Black,
-        surfaceDim = Color.Black,
-        surfaceContainerHighest = Color.Black,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainer = Color.Black,
-        surfaceContainerLow = Color.Black,
-        surfaceContainerLowest = Color.Black,
+fun ColorScheme.withAmoledSurfaces(isDark: Boolean): ColorScheme {
+    val surfaceColor = if (isDark) Color.Black else Color.White
+    return copy(
+        background = surfaceColor,
+        surface = surfaceColor,
+        surfaceBright = surfaceColor,
+        surfaceDim = surfaceColor,
+        surfaceContainerHighest = surfaceColor,
+        surfaceContainerHigh = surfaceColor,
+        surfaceContainer = surfaceColor,
+        surfaceContainerLow = surfaceColor,
+        surfaceContainerLowest = surfaceColor,
         surfaceTint = Color.Transparent,
     )
-} else {
-    this
 }
 
 @Composable
@@ -179,6 +179,6 @@ fun dev.kdrag0n.monet.theme.ColorScheme.toComposeColorScheme(isDark: Boolean): C
             surfaceContainerLow = neutral96,
             surfaceContainerLowest = neutral(100),
             surfaceTint = primary(40),
-        )
+        ).withAmoledSurfaces(isDark)
     }
 }

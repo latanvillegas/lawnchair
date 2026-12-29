@@ -118,9 +118,9 @@
     <string name="app_drawer_folder_settings">應用程式抽屜資料夾</string>
     <string name="add_folder">建立資料夾</string>
     <string name="edit_folder">編輯資料夾</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="enable_cover_mode">封面模式</string>
     <string name="disable_cover_mode">Disable cover mode</string>
-    <string name="launch_cover_app">Open cover app</string>
+    <string name="launch_cover_app">開啟封面應用程式</string>
     <string name="add_label">新增</string>
     <string name="edit_label">編輯</string>
     <string name="apply_label">套用</string>
@@ -128,8 +128,8 @@
     <string name="folder_list_note">左滑編輯，右滑刪除，或者輕觸以更新項目</string>
     <string name="apps_in_folder_label">隱藏應用程式資料夾</string>
     <string name="apps_in_folder_description">分配至資料夾的應用程式將會從抽屜中排除</string>
-    <string name="hide_single_app_folders_label">Hide single-app folders</string>
-    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
+    <string name="hide_single_app_folders_label">隱藏僅含一個應用程式的資料夾</string>
+    <string name="hide_single_app_folders_description">應用程式抽屜中不會顯示僅含一個應用程式的資料夾</string>
     <string name="folders_filter_duplicates">僅顯示單一應用程式</string>
     <string name="folder_manage_apps">管理應用程式</string>
     <string name="my_folder_label">我的資料夾</string>
@@ -189,8 +189,8 @@
     <string name="smartspace_calendar_description">允許顯示非公曆的日期</string>
     <string name="workspace_increase_max_grid_size_label">增加主畫面網格數量上限</string>
     <string name="workspace_increase_max_grid_size_description">提高主畫面網格最多 10 &#xd7; 10 的限制至 20 &#xd7; 20</string>
-    <string name="always_use_default_home_page_label">Always use default home page</string>
-    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
+    <string name="always_use_default_home_page_label">一律進入預設主畫面頁面</string>
+    <string name="always_use_default_home_page_description">啟動時、在主畫面頁面上向上滑動時，或從其他應用程式返回時，都會進入預設主畫面頁面</string>
     <string name="always_reload_icons_label">一律重新載入圖示</string>
     <string name="always_reload_icons_description">停用快取，以便在主題或強調色變更時立即重新載入圖示</string>
     <string name="always_reload_icons_warning">這會導致圖示定期重新整理並影響效能。若圖示包不會頻繁更新，建議關閉此選項。</string>
@@ -580,8 +580,8 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">旋轉主畫面</string>
     <string name="home_screen_rotation_description">允許裝置旋轉時旋轉主螢幕</string>
-    <string name="pan_to_move_icon_label">傾斜手機以切換頁面</string>
-    <string name="pan_to_move_icon_description">重新排列應用程式或小工具時，向左或向右傾斜手機即可在頁面間移動</string>
+    <string name="pan_to_move_icon_label">傾斜以切換頁面</string>
+    <string name="pan_to_move_icon_description">移動項目時，向左傾斜切換至上一頁，向右傾斜切換至下一頁</string>
     <string name="pan_to_move_sensitivity_label">傾斜靈敏度</string>
     <string name="pan_to_move_sensor_unavailable">無法註冊動態感應器，因此無法使用傾斜切換頁面功能。</string>
     <string name="auto_updater_label">自動檢查更新</string>
@@ -723,15 +723,15 @@
     <string name="folder_preview_bg_color_label">圖示背景顏色</string>
     <string name="max_folder_columns">最大資料夾列數</string>
     <string name="max_folder_rows">最大資料夾列數</string>
-    <string name="folder_animation_speed_label">Folder animation speed</string>
-    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_label">資料夾動畫速度</string>
+    <string name="folder_animation_speed_slow">慢</string>
     <string name="folder_animation_speed_default">預設</string>
-    <string name="folder_animation_speed_fast">Fast</string>
+    <string name="folder_animation_speed_fast">快</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">由於 Lawnchair 尚未設為「最近使用的應用程式」畫面提供者，這些設定將會被忽略</string>
     <string name="quickstep_incompatible">系統整合不相容</string>
     <string name="quickstep_incompatible_description">您的裝置已設定由 %1$s 提供名為 Quickstep 的系統手勢，但此版本的 %1$s 與您的 Android 版本不相容。若要繼續使用裝置，請解除安裝 %1$s 的更新，或停用 %1$s 作為系統手勢提供者。</string>
-    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
+    <string name="custom_translucent_background_alpha_label">自訂背景不透明度</string>
     <string name="translucent_background_alpha">背景不透明度</string>
     <string name="recents_actions_label">快速操作</string>
     <string name="action_share">分享</string>
@@ -853,4 +853,8 @@
     <string name="lawnchair_actions">動作</string>
     <string name="lawnchair_action_failed">無法觸發動作</string>
     <string name="please_wait">請稍候……</string>
+    <string name="what_to_apply_first">圖示來源優先順序</string>
+    <string name="enable_cover_mode_description">輕觸開啟第一個應用程式，向上滑動開啟資料夾</string>
+    <string name="more_options">更多選項</string>
+    <string name="back">返回</string>
 </resources>

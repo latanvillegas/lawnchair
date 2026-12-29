@@ -64,7 +64,6 @@ import com.android.launcher3.R;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.ItemInstallQueue;
 import com.android.launcher3.model.WidgetItem;
-import com.android.launcher3.model.WidgetsModel;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.PackageItemInfo;
 import com.android.launcher3.pm.PinRequestHelper;
@@ -75,14 +74,12 @@ import com.android.launcher3.views.AbstractSlideInView;
 import com.android.launcher3.views.BaseDragLayer;
 import com.android.launcher3.widget.AddItemWidgetsBottomSheet;
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
 import com.android.launcher3.widget.PendingAddWidgetInfo;
 import com.android.launcher3.widget.WidgetCell;
 import com.android.launcher3.widget.WidgetCellPreview;
 import com.android.launcher3.widget.WidgetImageView;
-import com.android.launcher3.widget.WidgetManagerHelper;
 import com.android.launcher3.widget.WidgetSections;
 
 import java.util.function.Supplier;
@@ -99,7 +96,6 @@ public class AddItemActivity extends BaseActivity
     private static final String TAG = "AddItemActivity";
 
     private static final int REQUEST_BIND_APPWIDGET = 11;
-    private static final String STATE_EXTRA_WIDGET_ID = "state.widget.id";
 
     private final PointF mLastTouchPos = new PointF();
 
@@ -111,13 +107,6 @@ public class AddItemActivity extends BaseActivity
     private AccessibilityManager mAccessibilityManager;
 
     private WidgetCell mWidgetCell;
-
-    // Widget request specific options.
-    @Nullable
-    private LauncherWidgetHolder mAppWidgetHolder = null;
-    private WidgetManagerHelper mAppWidgetManager;
-    private int mPendingBindWidgetId;
-    private Bundle mWidgetOptions;
 
     private boolean mFinishOnPause = false;
 
@@ -153,9 +142,6 @@ public class AddItemActivity extends BaseActivity
         switch (mRequest.getRequestType()) {
             case PinItemRequest.REQUEST_TYPE_SHORTCUT:
                 targetApp = setupShortcut();
-                break;
-            case PinItemRequest.REQUEST_TYPE_APPWIDGET:
-                targetApp = setupWidget();
                 break;
             default:
                 targetApp = null;
@@ -288,31 +274,6 @@ public class AddItemActivity extends BaseActivity
                 mRequest.getShortcutInfo().getUserHandle());
     }
 
-    private PackageItemInfo setupWidget() {
-        final LauncherAppWidgetProviderInfo widgetInfo = LauncherAppWidgetProviderInfo
-                .fromProviderInfo(this, mRequest.getAppWidgetProviderInfo(this));
-        if (widgetInfo.minSpanX > mIdp.numColumns || widgetInfo.minSpanY > mIdp.numRows) {
-            // Cannot add widget
-            return null;
-        }
-        mWidgetCell.setRemoteViewsPreview(PinItemDragListener.getPreview(mRequest));
-
-        mAppWidgetManager = new WidgetManagerHelper(this);
-        mAppWidgetHolder = LauncherWidgetHolder.newInstance(this);
-
-        PendingAddWidgetInfo pendingInfo =
-                new PendingAddWidgetInfo(widgetInfo, CONTAINER_PIN_WIDGETS);
-        pendingInfo.spanX = Math.min(mIdp.numColumns, widgetInfo.spanX);
-        pendingInfo.spanY = Math.min(mIdp.numRows, widgetInfo.spanY);
-        mWidgetOptions = pendingInfo.getDefaultSizeOptions(this);
-        mWidgetCell.getWidgetView().setTag(pendingInfo);
-
-        applyWidgetItemAsync(() -> new WidgetItem(
-                widgetInfo, mIdp, mApp.getIconCache(), mApp.getContext()));
-        return WidgetsModel.newPendingItemInfo(this, widgetInfo.getComponent(),
-                widgetInfo.getUser());
-    }
-
     private void applyWidgetItemAsync(final Supplier<WidgetItem> itemProvider) {
         new AsyncTask<Void, Void, WidgetItem>() {
             @Override
@@ -361,75 +322,12 @@ public class AddItemActivity extends BaseActivity
             mSlideInView.close(/* animate= */ true);
             return;
         }
-
-        mPendingBindWidgetId = mAppWidgetHolder.allocateAppWidgetId();
-        AppWidgetProviderInfo widgetProviderInfo = mRequest.getAppWidgetProviderInfo(this);
-        boolean success = mAppWidgetManager.bindAppWidgetIdIfAllowed(
-                mPendingBindWidgetId, widgetProviderInfo, mWidgetOptions);
-        if (success) {
-            sendWidgetAddedToScreenAccessibilityEvent(widgetProviderInfo.label);
-            acceptWidget(mPendingBindWidgetId);
-            return;
-        }
-
-        // request bind widget
-        mAppWidgetHolder.startBindFlow(this, mPendingBindWidgetId,
-                mRequest.getAppWidgetProviderInfo(this), REQUEST_BIND_APPWIDGET);
-    }
-
-    private void acceptWidget(int widgetId) {
-        ItemInstallQueue.INSTANCE.get(this)
-                .queueItem(mRequest.getAppWidgetProviderInfo(this), widgetId);
-        mWidgetOptions.putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        mRequest.accept(mWidgetOptions);
-        logCommand(LAUNCHER_ADD_EXTERNAL_ITEM_PLACED_AUTOMATICALLY);
-        mSlideInView.close(/* animate= */ true);
-    }
-
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        if (mAppWidgetHolder != null) {
-            // Necessary to destroy the holder to free up possible activity context
-            mAppWidgetHolder.destroy();
-        }
     }
 
     @Override
     public void onBackPressed() {
         logCommand(LAUNCHER_ADD_EXTERNAL_ITEM_BACK);
         mSlideInView.close(/* animate= */ true);
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == REQUEST_BIND_APPWIDGET) {
-            int widgetId = data != null
-                    ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, mPendingBindWidgetId)
-                    : mPendingBindWidgetId;
-            if (resultCode == RESULT_OK) {
-                acceptWidget(widgetId);
-            } else {
-                // Simply wait it out.
-                mAppWidgetHolder.deleteAppWidgetId(widgetId);
-                mPendingBindWidgetId = -1;
-            }
-            return;
-        }
-        super.onActivityResult(requestCode, resultCode, data);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putInt(STATE_EXTRA_WIDGET_ID, mPendingBindWidgetId);
-    }
-
-    @Override
-    protected void onRestoreInstanceState(Bundle savedInstanceState) {
-        super.onRestoreInstanceState(savedInstanceState);
-        mPendingBindWidgetId = savedInstanceState
-                .getInt(STATE_EXTRA_WIDGET_ID, mPendingBindWidgetId);
     }
 
     @Override

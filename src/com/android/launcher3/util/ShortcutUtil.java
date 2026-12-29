@@ -15,7 +15,6 @@
  */
 package com.android.launcher3.util;
 
-import static com.android.launcher3.BuildConfigs.WIDGETS_ENABLED;
 
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.Utilities;
@@ -35,7 +34,7 @@ public class ShortcutUtil {
      * Returns true when we should show depp shortcuts in shortcut menu for the item.
      */
     public static boolean supportsDeepShortcuts(ItemInfo info) {
-        return isActive(info) && isApp(info) && !!WIDGETS_ENABLED;
+        return isActive(info) && isApp(info);
     }
 
     /**

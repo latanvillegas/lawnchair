@@ -25,7 +25,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.core.content.edit
-import app.lawnchair.smartspace.provider.OnboardingProvider
 import app.lawnchair.ui.preferences.navigation.PreferenceRoute
 import app.lawnchair.ui.theme.EdgeToEdge
 import app.lawnchair.ui.theme.LawnchairTheme
@@ -57,12 +56,6 @@ class PreferenceActivity : ComponentActivity() {
                     intent = intent,
                 )
             }
-        }
-        LauncherPrefs.getPrefs(this).edit {
-            putBoolean(
-                OnboardingProvider.PREF_HAS_OPENED_SETTINGS,
-                true,
-            )
         }
     }
 

@@ -32,7 +32,6 @@ import app.lawnchair.util.useApplicationContext
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
-import com.kieronquinn.app.smartspacer.sdk.SmartspacerConstants
 
 class FeedBridge(private val context: Context) {
 
@@ -71,16 +70,11 @@ class FeedBridge(private val context: Context) {
         return customBridgeAvailable() || !shouldUseFeed || bridgePackages.any { it.isAvailable() }
     }
 
-    fun resolveSmartspace(): String {
-        return bridgePackages.firstOrNull { it.supportsSmartspace }?.packageName
-            ?: "com.google.android.googlequicksearchbox"
-    }
 
     open inner class BridgeInfo(val packageName: String, signatureHashRes: Int) {
         protected open val signatureHash =
             if (signatureHashRes > 0) context.resources.getInteger(signatureHashRes) else 0
 
-        open val supportsSmartspace = false
 
         fun isAvailable(): Boolean {
             val info = context.packageManager.resolveService(
@@ -144,7 +138,6 @@ class FeedBridge(private val context: Context) {
     }
 
     private inner class PixelBridgeInfo(packageName: String, signatureHashRes: Int) : BridgeInfo(packageName, signatureHashRes) {
-        override val supportsSmartspace get() = isAvailable()
     }
 
     companion object : SingletonHolder<FeedBridge, Context>(
@@ -162,7 +155,6 @@ class FeedBridge(private val context: Context) {
             whitelist["com.nyancatlabs.whisper"] = getSignatureHash(context, "com.nyancatlabs.whisper")
             whitelist["ua.itaysonlab.homefeeder"] = 0x887456ed
             whitelist["launcher.libre.dev"] = 0x2e9dbab5
-            whitelist[SmartspacerConstants.SMARTSPACER_PACKAGE_NAME] = 0x15c6e36f
             whitelist["amirz.aidlbridge"] = 0xb662cc2f
             whitelist["com.google.android.googlequicksearchbox"] = 0xe3ca78d8
             whitelist["com.google.android.apps.nexuslauncher"] = 0xb662cc2f

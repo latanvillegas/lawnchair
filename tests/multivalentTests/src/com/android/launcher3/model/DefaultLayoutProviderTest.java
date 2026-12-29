@@ -26,17 +26,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.pm.LauncherApps;
-import android.content.pm.PackageInstaller;
-import android.content.pm.PackageInstaller.SessionParams;
 
-import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherModel;
 import com.android.launcher3.LauncherSettings;
-import com.android.launcher3.icons.BitmapInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.LauncherLayoutBuilder;
@@ -112,28 +108,21 @@ public class DefaultLayoutProviderTest {
     }
 
     @Test
-    public void testCustomProfileLoaded_with_widget() throws Exception {
-        String pendingAppPkg = "com.test.pending";
+    public void testCustomProfileLoaded_ignores_legacy_widget_and_keeps_hotseat_icon()
+            throws Exception {
+        String xml = "<workspace>"
+                + "<appwidget packageName=\"com.test.pending\" className=\"PlaceholderWidget\""
+                + " screen=\"0\" x=\"0\" y=\"1\" spanX=\"2\" spanY=\"2\"/>"
+                + "<autoinstall container=\"hotseat\" rank=\"0\" packageName=\""
+                + TEST_PACKAGE + "\" className=\"" + TEST_ACTIVITY + "\"/>"
+                + "</workspace>";
+        mLayoutProvider.setupDefaultLayoutProvider(xml);
+        ModelTestExtensions.INSTANCE.loadModelSync(getModel());
 
-        // Add a placeholder session info so that the widget exists
-        SessionParams params = new SessionParams(SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(pendingAppPkg);
-        params.setAppIcon(BitmapInfo.LOW_RES_ICON);
-        params.installerPackageName = ApplicationProvider.getApplicationContext().getPackageName();
-
-        PackageInstaller installer = ApplicationProvider.getApplicationContext().getPackageManager()
-                .getPackageInstaller();
-        installer.createSession(params);
-
-        writeLayoutAndLoad(new LauncherLayoutBuilder().atWorkspace(0, 1, 0)
-                .putWidget(pendingAppPkg, "PlaceholderWidget", 2, 2));
-
-        // Verify widget
         assertEquals(1, getWorkspaceItems().size());
         ItemInfo info = getWorkspaceItems().get(0);
-        assertEquals(LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET, info.itemType);
-        assertEquals(2, info.spanX);
-        assertEquals(2, info.spanY);
+        assertEquals(CONTAINER_HOTSEAT, info.container);
+        assertEquals(LauncherSettings.Favorites.ITEM_TYPE_APPLICATION, info.itemType);
     }
 
     @Test

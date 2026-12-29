@@ -208,7 +208,6 @@ class PreferenceManager @Inject constructor(
     val hideVersionInfo = BoolPref("pref_hideVersionInfo", false)
     val pseudonymVersion = StringPref("pref_pseudonymVersion", "Bubble Tea")
     val enableGnc = BoolPref("pref_enableGnc", isGestureNavContractCompatible, recreate)
-    val hasOpenedSettings = BoolPref("pref_hasOpenedSettings", false)
 
     val lawnchairMajorVersion = IntPref(
         "pref_lawnchairMajorVersion",

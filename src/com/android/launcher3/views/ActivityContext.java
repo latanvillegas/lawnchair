@@ -17,7 +17,6 @@ package com.android.launcher3.views;
 
 import static android.window.SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR;
 
-import static com.android.launcher3.BuildConfigs.WIDGETS_ENABLED;
 import static com.android.launcher3.LauncherSettings.Animation.DEFAULT_NO_ICON;
 import static com.android.launcher3.Utilities.allowBGLaunch;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ALLAPPS_KEYBOARD_CLOSED;
@@ -94,7 +93,6 @@ import com.android.launcher3.util.SystemUiController;
 import com.android.launcher3.util.TraceHelper;
 import com.android.launcher3.util.ViewCache;
 import com.android.launcher3.util.WeakCleanupSet;
-import com.android.launcher3.widget.picker.model.WidgetPickerDataProvider;
 
 import java.util.List;
 
@@ -333,14 +331,6 @@ public interface ActivityContext extends SavedStateRegistryOwner {
         return getPopupDataProvider().getDotInfoForItem(info);
     }
 
-    /**
-     * Returns the {@link WidgetPickerDataProvider} that can be used to read widgets for display.
-     */
-    @Nullable
-    default WidgetPickerDataProvider getWidgetPickerDataProvider() {
-        return null;
-    }
-
     @Nullable
     default StringCache getStringCache() {
         return null;
@@ -469,9 +459,6 @@ public interface ActivityContext extends SavedStateRegistryOwner {
         boolean isShortcut = (item instanceof WorkspaceItemInfo)
                 && item.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
                 && !((WorkspaceItemInfo) item).isPromise();
-        if (isShortcut && !WIDGETS_ENABLED) {
-            return null;
-        }
         ActivityOptionsWrapper options = v != null ? getActivityLaunchOptions(v, item)
                 : makeDefaultActivityOptions(item != null && item.animationType == DEFAULT_NO_ICON
                         ? SPLASH_SCREEN_STYLE_SOLID_COLOR : -1 /* SPLASH_SCREEN_STYLE_UNDEFINED */);

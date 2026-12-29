@@ -26,7 +26,6 @@ import com.android.launcher3.model.BgDataModel.FixedContainerItems
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
-import com.android.launcher3.widget.model.WidgetsListBaseEntriesBuilder
 import java.util.function.Predicate
 import java.util.stream.Collectors
 import javax.inject.Inject
@@ -73,13 +72,6 @@ constructor(
     fun bindDeepShortcuts(dataModel: BgDataModel) {
         val shortcutMapCopy = HashMap(dataModel.deepShortcutMap)
         scheduleCallbackTask { it.bindDeepShortcutMap(shortcutMapCopy) }
-    }
-
-    fun bindUpdatedWidgets(dataModel: BgDataModel) {
-        val allWidgets =
-            WidgetsListBaseEntriesBuilder(context)
-                .build(dataModel.widgetsModel.widgetsByPackageItemForPicker)
-        scheduleCallbackTask { it.bindAllWidgets(allWidgets) }
     }
 
     fun deleteAndBindComponentsRemoved(matcher: Predicate<ItemInfo?>, reason: String?) {

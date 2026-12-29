@@ -10,6 +10,9 @@ import com.android.launcher3.Utilities
 
 sealed class ColorOption {
 
+    /** Legacy pure black/white background selections can follow the existing theme. */
+    val isPureThemeEndpoint: Boolean get() = this is CustomColor && (color == Color.BLACK || color == Color.WHITE)
+
     abstract val isSupported: Boolean
     abstract val colorPreferenceEntry: ColorPreferenceEntry<ColorOption>
 

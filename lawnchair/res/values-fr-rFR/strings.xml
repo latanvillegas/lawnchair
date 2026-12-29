@@ -124,7 +124,7 @@
     <string name="app_drawer_folder_settings">Dossier du tiroir des applis</string>
     <string name="add_folder">Créer un dossier</string>
     <string name="edit_folder">Modifier le dossier</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="enable_cover_mode">Cover mode</string>
     <string name="disable_cover_mode">Disable cover mode</string>
     <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Ajouter</string>
@@ -586,8 +586,8 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Rotation de l\'écran d\'accueil</string>
     <string name="home_screen_rotation_description">Autoriser la rotation de l\'écran d\'accueil lorsque l\'appareil est tourné</string>
-    <string name="pan_to_move_icon_label">Incliner pour changer de page</string>
-    <string name="pan_to_move_icon_description">Penchez votre téléphone vers la gauche ou la droite pour changer de page en réorganisant vos applis/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Sensibilité à l\'inclinaison</string>
     <string name="pan_to_move_sensor_unavailable">Incliner pour changer de page est indisponible car aucun capteur de mouvements n\'a pu être enregistré.</string>
     <string name="auto_updater_label">Rechercher automatiquement les mises à jour</string>
@@ -865,4 +865,8 @@
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed">Échec du déclenchement de l\'action</string>
     <string name="please_wait">Veuillez patienter…</string>
+    <string name="what_to_apply_first">What to apply first</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="more_options">Plus d\'options</string>
+    <string name="back">Retour</string>
 </resources>

@@ -88,11 +88,6 @@ data object Gestures : PreferenceRootRoute, PreferenceDeepLink {
 }
 
 @Serializable
-data object Smartspace : PreferenceRootRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/smartspace"
-}
-
-@Serializable
 data object About : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/about"
 }
@@ -101,14 +96,6 @@ data object About : PreferenceRootRoute, PreferenceDeepLink {
 data object ExperimentalFeatures : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/experimental-features"
 }
-
-@Serializable
-data object Predictions : PreferenceRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/predictions"
-}
-
-@Serializable
-data object DismissedPredictionApps : PreferenceRoute
 
 @Serializable
 data object DebugMenu : PreferenceRootRoute
@@ -183,10 +170,6 @@ data class SearchProviderPreference(val id: SearchProviderId) :
     PreferenceDeepLink {
     override val deepLink = "$URI/search-provider"
 }
-
-// Smartspace section routes
-@Serializable
-data object SmartspaceWidget : PreferenceRoute
 
 // Gestures section routes
 @Serializable

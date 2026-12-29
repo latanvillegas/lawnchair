@@ -22,8 +22,6 @@ import android.os.Parcelable;
 
 import com.android.launcher3.LauncherSettings.Favorites;
 import com.android.launcher3.model.data.ItemInfo;
-import com.android.launcher3.widget.PendingAddWidgetInfo;
-import com.android.launcher3.widget.WidgetAddFlowHandler;
 
 /**
  * Utility class to store information regarding a pending request made by launcher. This information
@@ -33,7 +31,6 @@ public class PendingRequestArgs extends ItemInfo implements Parcelable {
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_INTENT = 1;
-    private static final int TYPE_APP_WIDGET = 2;
 
     private final int mArg1;
     private final int mArg2;
@@ -88,37 +85,12 @@ public class PendingRequestArgs extends ItemInfo implements Parcelable {
         dest.writeParcelable(mObject, flags);
     }
 
-    public WidgetAddFlowHandler getWidgetHandler() {
-        return mObjectType == TYPE_APP_WIDGET ? (WidgetAddFlowHandler) mObject : null;
-    }
-
-    public int getWidgetId() {
-        return mObjectType == TYPE_APP_WIDGET ? mArg1 : 0;
-    }
-
-    public int getWidgetSourceContainer() {
-        return mObjectType == TYPE_APP_WIDGET ? mArg2 : Favorites.CONTAINER_UNKNOWN;
-    }
-
     public Intent getPendingIntent() {
         return mObjectType == TYPE_INTENT ? (Intent) mObject : null;
     }
 
     public int getRequestCode() {
         return mObjectType == TYPE_INTENT ? mArg1 : 0;
-    }
-
-    public static PendingRequestArgs forWidgetInfo(
-            int appWidgetId, WidgetAddFlowHandler widgetHandler, ItemInfo info) {
-        int sourceContainer = Favorites.CONTAINER_UNKNOWN;
-        if (info instanceof PendingAddWidgetInfo) {
-            sourceContainer = ((PendingAddWidgetInfo) info).sourceContainer;
-        }
-        PendingRequestArgs args =
-                new PendingRequestArgs(
-                        appWidgetId, sourceContainer, TYPE_APP_WIDGET, widgetHandler);
-        args.copyFrom(info);
-        return args;
     }
 
     public static PendingRequestArgs forIntent(int requestCode, Intent intent, ItemInfo info) {

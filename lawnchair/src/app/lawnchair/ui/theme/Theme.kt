@@ -66,7 +66,7 @@ fun LawnchairTheme(
 @Composable
 fun ComponentActivity.EdgeToEdge() {
     val darkTheme = isSelectedThemeDark
-    val scrimColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f).toArgb()
+    val scrimColor = MaterialTheme.colorScheme.surface.toArgb()
     val contentColor = MaterialTheme.colorScheme.onSurface.toArgb()
 
     LaunchedEffect(darkTheme) {
@@ -105,11 +105,8 @@ fun getColorScheme(darkTheme: Boolean): ColorScheme {
     return colorScheme.toComposeColorScheme(isDark = darkTheme)
 }
 
-private fun getPreviewColorScheme(darkTheme: Boolean) = if (darkTheme) {
-    darkColorScheme().withAmoledSurfaces(darkTheme)
-} else {
-    expressiveLightColorScheme()
-}
+private fun getPreviewColorScheme(darkTheme: Boolean) =
+    (if (darkTheme) darkColorScheme() else expressiveLightColorScheme()).withAmoledSurfaces(darkTheme)
 
 val isSelectedThemeDark: Boolean
     @Composable get() {

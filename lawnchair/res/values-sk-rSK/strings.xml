@@ -136,7 +136,7 @@
     <string name="app_drawer_folder_settings">Priečinok zoznamu aplikácií</string>
     <string name="add_folder">Vytvoriť priečinok</string>
     <string name="edit_folder">Upraviť priečinok</string>
-    <string name="enable_cover_mode">Povoliť režim prekrytia</string>
+    <string name="enable_cover_mode">Režim krytia</string>
     <string name="disable_cover_mode">Zakázať režim prekrytia</string>
     <string name="launch_cover_app">Otvoriť aplikáciu prekrytia</string>
     <string name="add_label">Pridať</string>
@@ -200,15 +200,15 @@
     <string name="workspace_label">Workspace</string>
     <string name="smartspace_label">Smartspace</string>
     <string name="internal_label">Interné</string>
-    <string name="internal_description">Interná skupina môže byť menej stabilná než ostatné experimentálne skupiny</string>
+    <string name="internal_description">Interné funkcie môžu byť menej stabilné ako ostatné experimentálne skupiny</string>
     <string name="font_picker_label">Prispôsobenie písma</string>
     <string name="font_picker_description">Niektoré texty zostávajú nezmenené</string>
     <string name="smartspace_calendar_label">Prispôsobenie kalendára prehľadu udalostí</string>
     <string name="smartspace_calendar_description">Povoliť zobrazenie dátumu v iných než gregoriánskych kalendárnych systémoch</string>
     <string name="workspace_increase_max_grid_size_label">Zvýšiť maximálny limit veľkosti mriežky</string>
     <string name="workspace_increase_max_grid_size_description">Zvýšiť maximálnu povolenú veľkosť mriežky na domovskej obrazovke z 10 &#xd7; 10 na 20 &#xd7; 20</string>
-    <string name="always_use_default_home_page_label">Vždy používať predvolenú domovskú stránku</string>
-    <string name="always_use_default_home_page_description">Otvoriť predvolenú domovskú stránku pri spustení, potiahnutí nahor na domovskej obrazovke a návrate z iných aplikácií</string>
+    <string name="always_use_default_home_page_label">Vždy používať predvolenú domovskú obrazovku</string>
+    <string name="always_use_default_home_page_description">Otvoriť predvolenú domovskú obrazovku pri spustení, potiahnutí nahor na domovskej obrazovke a návrate z iných aplikácií</string>
     <string name="always_reload_icons_label">Vždy znova načítať ikony</string>
     <string name="always_reload_icons_description">Vyhnúť sa vyrovnávacej pamäti, aby sa ikony okamžite znova načítali pri zmene témy alebo farby zvýraznenia</string>
     <string name="always_reload_icons_warning">Toto spôsobí pravidelné obnovenie ikon, ktoré ovplyvňuje výkon. Vypnite, ak sa balíček ikon neaktualizuje pravidelne.</string>
@@ -220,7 +220,7 @@
     <string name="folder_label">Priečinok</string>
     <string name="app_icon_shape_label">Aplikácia</string>
     <string name="gesturenavcontract_label">Použiť API GestureNavContract</string>
-    <string name="gesturenavcontract_description">Povoliť vylepšené animácie Androidu pri používaní navigácií gest</string>
+    <string name="gesturenavcontract_description">Povoliť vylepšené animácie Androidu pri používaní navigácií gestami</string>
     <string name="gesturenavcontract_warning_incompatibility">Vaše zariadenie nie je podporované. Môžu sa objaviť vizuálne chyby pre niektoré animácie.</string>
     <string name="vibration_feedback_level_label">Úroveň vibračnej odozvy</string>
     <string name="vibration_feedback_no_feedback_choice">Žiadna</string>
@@ -599,7 +599,7 @@
     <string name="home_screen_rotation_label">Rotácia domovskej obrazovky</string>
     <string name="home_screen_rotation_description">Povoliť otáčanie domovskej obrazovky pri otočení zariadenia</string>
     <string name="pan_to_move_icon_label">Naklonením prechádzať medzi stránkami</string>
-    <string name="pan_to_move_icon_description">Naklonenie telefónu doľava alebo doprava umožní prechádzať medzi stránkami pri presúvaní aplikácií a widgetov</string>
+    <string name="pan_to_move_icon_description">Pri presúvaní položiek sa naklonením doľava vrátite na predchádzajúcu stránku a doprava prejdete na ďalšiu</string>
     <string name="pan_to_move_sensitivity_label">Citlivosť náklonu</string>
     <string name="pan_to_move_sensor_unavailable">Pohyb do strán nie je k dispozícii, pretože sa nepodarilo zaregistrovať žiadny snímač pohybu.</string>
     <string name="auto_updater_label">Automaticky kontrolovať aktualizácie</string>
@@ -632,15 +632,15 @@
     <string name="vertical_padding_label">Vertikálne odsadenie</string>
     <string name="top_padding_label">Horné odsadenie</string>
     <string name="widget_padding_label">Odsadenie widgetu</string>
-    <string name="set_default_home_page">Nastaviť ako predvolenú stránku</string>
-    <string name="default_home_page_set">Predvolená domovská stránka bola aktualizovaná</string>
+    <string name="set_default_home_page">Nastaviť ako predvolenú obrazovku</string>
+    <string name="default_home_page_set">Predvolená domovská obrazovka bola aktualizovaná</string>
     <string name="move_page_left">Presunúť stránku doľava</string>
     <string name="move_page_right">Presunúť stránku doprava</string>
     <string name="page_order_updated">Poradie stránok bolo aktualizované</string>
     <string name="edit_mode_page_strip_default">Predvolené</string>
     <string name="edit_mode_page_strip_page">Stránka %1$d</string>
-    <string name="edit_mode_page_strip_set_home">Nastaviť ako domovskú stránku</string>
-    <string name="edit_mode_page_strip_home_selected">Predvolená domovská stránka</string>
+    <string name="edit_mode_page_strip_set_home">Nastaviť ako domovskú obrazovku</string>
+    <string name="edit_mode_page_strip_home_selected">Predvolená domovská obrazovka</string>
     <string name="edit_mode_page_strip_tip">Potiahnutím zmeníte poradie stránok. Ťuknutím na ikonu domova nastavíte predvolenú stránku.</string>
     <string name="popup_menu">Kontextová ponuka</string>
     <string name="popup_menu_items">Položky kontextovej ponuky</string>
@@ -874,4 +874,8 @@
     <string name="lawnchair_actions">Akcie</string>
     <string name="lawnchair_action_failed">Nepodarilo sa spustiť akciu</string>
     <string name="please_wait">Prosím, čakajte…</string>
+    <string name="what_to_apply_first">Čo použiť ako prvé</string>
+    <string name="enable_cover_mode_description">Kliknutím otvoríte prvú aplikáciu, potiahnutím nahor otvoríte priečinok</string>
+    <string name="more_options">Ďalšie možnosti</string>
+    <string name="back">Späť</string>
 </resources>

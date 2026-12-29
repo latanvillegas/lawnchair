@@ -62,7 +62,6 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.taskbar.customization.TaskbarAllAppsButtonContainer;
 import com.android.launcher3.taskbar.customization.TaskbarDividerContainer;
-import com.android.launcher3.uioverrides.PredictedAppIcon;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
 import com.android.quickstep.util.GroupTask;
@@ -616,15 +615,12 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
     }
 
     private void updateHotseatItems(ItemInfo[] hotseatItemInfos) {
-        int numViewsAnimated = 0;
 
         for (ItemInfo hotseatItemInfo : hotseatItemInfos) {
             // Replace any Hotseat views with the appropriate type if it's not already that type.
             final int expectedLayoutResId;
             boolean isCollection = false;
-            if (hotseatItemInfo.isPredictedItem()) {
-                expectedLayoutResId = R.layout.taskbar_predicted_app_icon;
-            } else if (hotseatItemInfo instanceof CollectionInfo ci) {
+            if (hotseatItemInfo instanceof CollectionInfo ci) {
                 expectedLayoutResId = ci.itemType == ITEM_TYPE_APP_PAIR
                         ? R.layout.app_pair_icon
                         : R.layout.folder_icon;
@@ -692,13 +688,7 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
             // Apply the Hotseat ItemInfos, or hide the view if there is none for a given index.
             if (hotseatView instanceof BubbleTextView btv
                     && hotseatItemInfo instanceof WorkspaceItemInfo workspaceInfo) {
-                if (btv instanceof PredictedAppIcon pai) {
-                    if (pai.applyFromWorkspaceItemWithAnimation(workspaceInfo, numViewsAnimated)) {
-                        numViewsAnimated++;
-                    }
-                } else {
-                    btv.applyFromWorkspaceItem(workspaceInfo);
-                }
+                btv.applyFromWorkspaceItem(workspaceInfo);
             }
             setClickAndLongClickListenersForIcon(hotseatView);
             if (enableCursorHoverStates()) {

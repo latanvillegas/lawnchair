@@ -31,7 +31,6 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_NOTIFICATION_DOT_ENABLED;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_THEMED_ICON_DISABLED;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_THEMED_ICON_ENABLED;
-import static com.android.launcher3.model.PredictionUpdateTask.LAST_PREDICTION_ENABLED;
 import static com.android.launcher3.shapes.ShapesProvider.ARCH_KEY;
 import static com.android.launcher3.shapes.ShapesProvider.CIRCLE_KEY;
 import static com.android.launcher3.shapes.ShapesProvider.FOUR_SIDED_COOKIE_KEY;
@@ -193,19 +192,11 @@ public class SettingsChangeLogger implements
     @Override
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         LoggablePref loggablePref;
-        if (LAST_PREDICTION_ENABLED.getSharedPrefKey().equals(key)) {
-            logHomeScreenSuggestionEvent(mStatsLogManager.logger());
-        } else if ((loggablePref = mLoggablePrefs.get(key)) != null) {
+        if ((loggablePref = mLoggablePrefs.get(key)) != null) {
             int eventId = prefs.getBoolean(key, loggablePref.defaultValue)
                     ? loggablePref.eventIdOn : loggablePref.eventIdOff;
             mStatsLogManager.logger().log(() -> eventId);
         }
-    }
-
-    private void logHomeScreenSuggestionEvent(StatsLogger logger) {
-        logger.log(LauncherPrefs.get(mContext).get(LAST_PREDICTION_ENABLED)
-                ? LAUNCHER_HOME_SCREEN_SUGGESTIONS_ENABLED
-                : LAUNCHER_HOME_SCREEN_SUGGESTIONS_DISABLED);
     }
 
     /**
@@ -216,7 +207,6 @@ public class SettingsChangeLogger implements
 
         Optional.ofNullable(mNotificationDotsEvent).ifPresent(logger::log);
         logger.log(mNavMode.launcherEvent);
-        logHomeScreenSuggestionEvent(logger);
         Optional.ofNullable(new DeviceGridState(mContext).getWorkspaceSizeEvent()).ifPresent(
                 logger::log);
 

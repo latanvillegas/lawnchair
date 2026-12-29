@@ -99,7 +99,6 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
     private BubbleTextView mOriginalIcon;
     private int mContainerWidth;
 
-    private ViewGroup mWidgetContainer;
     private ViewGroup mDeepShortcutContainer;
     private ViewGroup mSystemShortcutContainer;
 
@@ -240,14 +239,11 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         
         container.populateAndShowRows(icon, deepShortcutCount,
                 shouldHideSystemShortcuts ? Collections.emptyList() : systemShortcuts);
-        launcher.refreshAndBindWidgetsForPackageUser(PackageUserKey.fromItemInfo(item));
         container.requestFocus();
         return container;
     }
 
     private void configureForLauncher(Launcher launcher, ItemInfo itemInfo) {
-        addOnAttachStateChangeListener(new LauncherPopupLiveUpdateHandler(
-                launcher, (PopupContainerWithArrow<Launcher>) this));
         if (!Flags.privateSpaceRestrictItemDrag()
                 || !(itemInfo instanceof ItemInfoWithIcon itemInfoWithIcon)
                 || (itemInfoWithIcon.runtimeStatusFlags & FLAG_NOT_PINNABLE) == 0) {
@@ -375,36 +371,12 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
      */
     private void collapseNonWidgetSystemShortcutsIfOverThreshold(
             List<SystemShortcut> systemShortcuts) {
-        List<SystemShortcut> nonWidgetSystemShortcuts =
-                getNonWidgetSystemShortcuts(systemShortcuts);
         // If total shortcuts over threshold, collapse system shortcuts to single row
-        addSystemShortcutsIconsOnly(nonWidgetSystemShortcuts);
+        addSystemShortcutsIconsOnly(systemShortcuts);
         // May need to recalculate row width
         mContainerWidth = Math.max(mContainerWidth,
-                nonWidgetSystemShortcuts.size() * getResources()
+                systemShortcuts.size() * getResources()
                         .getDimensionPixelSize(R.dimen.system_shortcut_header_icon_touch_size));
-        // Add widget shortcut to separate container
-        Optional<SystemShortcut.Widgets> widgetShortcutOpt = getWidgetShortcut(systemShortcuts);
-        if (widgetShortcutOpt.isPresent()) {
-            mWidgetContainer = inflateAndAdd(R.layout.widget_shortcut_container_material_u,
-                    this);
-            initializeWidgetShortcut(mWidgetContainer, widgetShortcutOpt.get());
-            mCurrentHeight += mShortcutHeight + mChildContainerMargin;
-        }
-    }
-
-    /**
-     * Finds the first instance of the Widgets Shortcut from the SystemShortcut List
-     * @param systemShortcuts List of SystemShortcut instances to search
-     * @return Optional Widgets SystemShortcut
-     */
-    private static Optional<SystemShortcut.Widgets> getWidgetShortcut(
-            List<SystemShortcut> systemShortcuts) {
-        return systemShortcuts
-                .stream()
-                .filter(shortcut -> shortcut instanceof SystemShortcut.Widgets)
-                .map(SystemShortcut.Widgets.class::cast)
-                .findFirst();
     }
 
     /**
@@ -422,20 +394,6 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
     }
 
     /**
-     * Returns list of [systemShortcuts] without the non-collapsible shortcuts.
-     * @param systemShortcuts list of SystemShortcuts to filter from.
-     * @return systemShortcuts without the Widgets Shortcut.
-     */
-    private static List<SystemShortcut> getNonWidgetSystemShortcuts(
-            List<SystemShortcut> systemShortcuts) {
-
-        return systemShortcuts
-                .stream()
-                .filter(shortcut -> !(shortcut instanceof SystemShortcut.Widgets))
-                .collect(Collectors.toList());
-    }
-
-    /**
      * Inflates the given systemShortcutContainerLayout as a container, and populates with
      * the systemShortcuts as views using the systemShortcutLayout
      * @param systemShortcuts List of SystemShortcut to inflate as Views
@@ -449,7 +407,6 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
             return;
         }
         mSystemShortcutContainer = inflateAndAdd(systemShortcutContainerLayout, this);
-        mWidgetContainer = mSystemShortcutContainer;
         for (int i = 0; i < systemShortcuts.size(); i++) {
             initializeSystemShortcut(
                     systemShortcutLayout,
@@ -511,14 +468,6 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         return mSystemShortcutContainer;
     }
 
-    protected ViewGroup getWidgetContainer() {
-        return mWidgetContainer;
-    }
-
-    protected void setWidgetContainer(ViewGroup widgetContainer) {
-        mWidgetContainer = widgetContainer;
-    }
-
     private String getTitleForAccessibility() {
         return getContext().getString(R.string.action_deep_shortcut);
     }
@@ -540,11 +489,6 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
             DeepShortcutView view = mDeepShortcuts.get(i);
             view.setVisibility(i >= MAX_SHORTCUTS ? GONE : VISIBLE);
         }
-    }
-
-    protected void initializeWidgetShortcut(ViewGroup container, SystemShortcut info) {
-        View view = initializeSystemShortcut(R.layout.system_shortcut, container, info, false);
-        view.getLayoutParams().width = mContainerWidth;
     }
 
     /**
@@ -749,6 +693,9 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
                     mContainer, itemInfo,
                     new ShortcutDragPreviewProvider(sv.getIconView(), iconShift),
                     new DragOptions());
+            // Lawnchair: No drag starts while the home screen is locked. The long click is still
+            // handled, so that letting go doesn't open the shortcut.
+            if (dv == null) return true;
             dv.animateShift(-iconShift.x, -iconShift.y);
 
             // TODO: support dragging from within folder without having to close it

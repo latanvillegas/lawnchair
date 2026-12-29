@@ -20,6 +20,10 @@ class WorkspaceBackgroundIntegrationTest {
         assertEquals("custom|#ff000000", black.toString())
         assertEquals(black, ColorOption.fromString(black.toString()))
         assertSame(ColorOption.Default, ColorOption.fromString(ColorOption.Default.toString()))
+        assertSame(ColorOption.SystemAccent, ColorOption.fromString(ColorOption.SystemAccent.toString()))
+        assertEquals(true, black.isPureThemeEndpoint)
+        assertEquals(true, ColorOption.CustomColor(Color.WHITE).isPureThemeEndpoint)
+        assertEquals(false, ColorOption.CustomColor(Color.RED).isPureThemeEndpoint)
     }
 
     @Test

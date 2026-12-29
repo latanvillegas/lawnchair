@@ -45,7 +45,6 @@ import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.IconRequestInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
-import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.pm.PackageInstallInfo
 import com.android.launcher3.pm.UserCache
@@ -57,9 +56,6 @@ import com.android.launcher3.util.IntArray
 import com.android.launcher3.util.IntSparseArrayMap
 import com.android.launcher3.util.PackageManagerHelper
 import com.android.launcher3.util.PackageUserKey
-import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
-import com.android.launcher3.widget.WidgetInflater
-import com.android.launcher3.widget.util.WidgetSizes
 
 /**
  * This items is used by LoaderTask to process items that have been loaded from the Launcher's DB.
@@ -82,7 +78,6 @@ class WorkspaceItemProcessor(
     private val isSafeMode: Boolean,
     private val installingPkgs: HashMap<PackageUserKey, PackageInstaller.SessionInfo>,
     private val isSdCardReady: Boolean,
-    private val widgetInflater: WidgetInflater,
     private val pmHelper: PackageManagerHelper,
     private val iconRequestInfos: MutableList<IconRequestInfo<WorkspaceItemInfo>>,
     private val unlockedUsers: LongSparseArray<Boolean>,
@@ -532,148 +527,6 @@ class WorkspaceItemProcessor(
     }
 
     /**
-     * This method, similar to processAppShortcut above, verifies that a widget should be shown on
-     * the home screen, updates the database accordingly, formats the data in such a way that it is
-     * ready to be added to the data model, and then adds it to the launcher’s data model.
-     *
-     * It verifies that: Widgets are not disabled due to the Launcher variety being of the `Go`
-     * type. Search Widgets have a package name. The app behind the widget is still installed on the
-     * device. The app behind the widget is not in a funky “Restoring, but never actually restored”
-     * state. The widget has a valid size. The widget is in the workspace or the hotseat. If any of
-     * the above are found to be true, the database entry is deleted, and the widget is not shown on
-     * the user’s home screen. When a widget is verified, it is marked as restored, meaning that the
-     * widget is viable to show on the home screen.
-     *
-     * Common properties are applied to the Widget’s Info object, and other information as well
-     * depending on the type of widget. Custom widgets are treated differently than non-custom
-     * widgets, installing / restoring widgets are treated differently, etc.
-     */
-    private fun processWidget() {
-        val component = ComponentName.unflattenFromString(c.appWidgetProvider)!!
-        val appWidgetInfo = LauncherAppWidgetInfo(c.appWidgetId, component)
-        c.applyCommonProperties(appWidgetInfo)
-        appWidgetInfo.spanX = c.spanX
-        appWidgetInfo.spanY = c.spanY
-        appWidgetInfo.options = c.options
-        appWidgetInfo.user = c.user
-        appWidgetInfo.sourceContainer = c.appWidgetSource
-        appWidgetInfo.restoreStatus = c.restoreFlag
-        if (appWidgetInfo.spanX <= 0 || appWidgetInfo.spanY <= 0) {
-            c.markDeleted(
-                "processWidget: Widget has invalid size: ${appWidgetInfo.spanX}x${appWidgetInfo.spanY}" +
-                    ", id=${c.id}," +
-                    ", appWidgetId=${c.appWidgetId}," +
-                    ", component=${component}",
-                RestoreError.INVALID_WIDGET_SIZE,
-            )
-            return
-        }
-        if (!c.isOnWorkspaceOrHotseat) {
-            c.markDeleted(
-                "processWidget: invalid Widget container != CONTAINER_DESKTOP nor CONTAINER_HOTSEAT." +
-                    " id=${c.id}," +
-                    ", appWidgetId=${c.appWidgetId}," +
-                    ", component=${component}," +
-                    ", container=${c.container}",
-                RestoreError.INVALID_WIDGET_CONTAINER,
-            )
-            return
-        }
-        if (appWidgetInfo.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_DIRECT_CONFIG)) {
-            appWidgetInfo.bindOptions = c.parseIntent()
-        }
-        val inflationResult = widgetInflater.inflateAppWidget(appWidgetInfo)
-        var shouldUpdate = inflationResult.isUpdate
-        val lapi = inflationResult.widgetInfo
-        FileLog.d(
-            TAG,
-            "processWidget: id=${c.id}" +
-                ", appWidgetId=${c.appWidgetId}" +
-                ", inflationResult=$inflationResult",
-        )
-        when (inflationResult.type) {
-            WidgetInflater.TYPE_DELETE -> {
-                c.markDeleted(inflationResult.reason, inflationResult.restoreErrorType)
-                return
-            }
-            WidgetInflater.TYPE_PENDING -> {
-                tempPackageKey.update(component.packageName, c.user)
-                val si = installingPkgs[tempPackageKey]
-                val isArchived =
-                    ApplicationInfoWrapper(context, component.packageName, c.user).isArchived()
-                if (
-                    !c.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_RESTORE_STARTED) &&
-                        !isSafeMode &&
-                        (si == null) &&
-                        (lapi == null) &&
-                        !isArchived
-                ) {
-                    // Restore never started
-                    c.markDeleted(
-                        "processWidget: Unrestored Pending widget removed:" +
-                            " id=${c.id}" +
-                            ", appWidgetId=${c.appWidgetId}" +
-                            ", component=${component}" +
-                            ", restoreFlag:=${c.restoreFlag}",
-                        RestoreError.UNRESTORED_PENDING_WIDGET,
-                    )
-                    return
-                } else if (
-                    !c.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_RESTORE_STARTED) && si != null
-                ) {
-                    shouldUpdate = true
-                    appWidgetInfo.restoreStatus =
-                        appWidgetInfo.restoreStatus or LauncherAppWidgetInfo.FLAG_RESTORE_STARTED
-                }
-                appWidgetInfo.installProgress =
-                    if (si == null) 0 else (si.getProgress() * 100).toInt()
-                appWidgetInfo.pendingItemInfo =
-                    WidgetsModel.newPendingItemInfo(
-                        context,
-                        appWidgetInfo.providerName,
-                        appWidgetInfo.user,
-                    )
-                val iconLookupFlag =
-                    if (isArchived && Flags.restoreArchivedAppIconsFromDb()) {
-                        DEFAULT_LOOKUP_FLAG.withSkipAddToMemCache()
-                    } else {
-                        DEFAULT_LOOKUP_FLAG
-                    }
-                iconCache.getTitleAndIconForApp(appWidgetInfo.pendingItemInfo, iconLookupFlag)
-            }
-            WidgetInflater.TYPE_REAL ->
-                WidgetSizes.updateWidgetSizeRangesAsync(
-                    appWidgetInfo.appWidgetId,
-                    lapi,
-                    context,
-                    appWidgetInfo.spanX,
-                    appWidgetInfo.spanY,
-                )
-        }
-
-        if (shouldUpdate) {
-            c.updater()
-                .put(Favorites.APPWIDGET_PROVIDER, component.flattenToString())
-                .put(Favorites.APPWIDGET_ID, appWidgetInfo.appWidgetId)
-                .put(Favorites.RESTORED, appWidgetInfo.restoreStatus)
-                .commit()
-        }
-        if (lapi != null) {
-            if (appWidgetInfo.spanX < lapi.minSpanX || appWidgetInfo.spanY < lapi.minSpanY) {
-                FileLog.d(
-                    TAG,
-                    " processWidget: Widget ${lapi.component} minSizes not met: span=${appWidgetInfo.spanX}x${appWidgetInfo.spanY} minSpan=${lapi.minSpanX}x${lapi.minSpanY}," +
-                        " id: ${c.id}," +
-                        " appWidgetId: ${c.appWidgetId}," +
-                        " component=${component}",
-                )
-                logWidgetInfo(idp, lapi)
-            }
-        }
-        c.checkAndAddItem(appWidgetInfo, loadedItems, memoryLogger)
-    }
-
-    /**
      * After all items have been processed and added to the BgDataModel, this method can correctly
      * rank items inside folders and load the correct miniature preview icons to be shown when the
      * folder is collapsed.
@@ -743,54 +596,5 @@ class WorkspaceItemProcessor(
 
     companion object {
         private const val TAG = "WorkspaceItemProcessor"
-
-        private fun logWidgetInfo(
-            idp: InvariantDeviceProfile,
-            widgetProviderInfo: LauncherAppWidgetProviderInfo,
-        ) {
-            val cellSize = Point()
-            for (deviceProfile in idp.supportedProfiles) {
-                deviceProfile.getCellSize(cellSize)
-                FileLog.d(
-                    TAG,
-                    "DeviceProfile available width: ${deviceProfile.deviceProperties.availableWidthPx}," +
-                        " available height: ${deviceProfile.deviceProperties.availableHeightPx}," +
-                        " cellLayoutBorderSpacePx Horizontal: ${deviceProfile.cellLayoutBorderSpacePx.x}," +
-                        " cellLayoutBorderSpacePx Vertical: ${deviceProfile.cellLayoutBorderSpacePx.y}," +
-                        " cellSize: $cellSize",
-                )
-            }
-            val widgetDimension = StringBuilder()
-            widgetDimension
-                .append("Widget dimensions:\n")
-                .append("minResizeWidth: ")
-                .append(widgetProviderInfo.minResizeWidth)
-                .append("\n")
-                .append("minResizeHeight: ")
-                .append(widgetProviderInfo.minResizeHeight)
-                .append("\n")
-                .append("defaultWidth: ")
-                .append(widgetProviderInfo.minWidth)
-                .append("\n")
-                .append("defaultHeight: ")
-                .append(widgetProviderInfo.minHeight)
-                .append("\n")
-            if (Utilities.ATLEAST_S) { // LC-Note: Support Android 11 and older with SDK check
-                widgetDimension
-                    .append("targetCellWidth: ")
-                    .append(widgetProviderInfo.targetCellWidth)
-                    .append("\n")
-                    .append("targetCellHeight: ")
-                    .append(widgetProviderInfo.targetCellHeight)
-                    .append("\n")
-                    .append("maxResizeWidth: ")
-                    .append(widgetProviderInfo.maxResizeWidth)
-                    .append("\n")
-                    .append("maxResizeHeight: ")
-                    .append(widgetProviderInfo.maxResizeHeight)
-                    .append("\n")
-            }
-            FileLog.d(TAG, widgetDimension.toString())
-        }
     }
 }

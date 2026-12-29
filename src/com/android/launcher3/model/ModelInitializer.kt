@@ -43,7 +43,6 @@ import com.android.launcher3.util.SettingsCache
 import com.android.launcher3.util.SettingsCache.NOTIFICATION_BADGING_URI
 import com.android.launcher3.util.SettingsCache.PRIVATE_SPACE_HIDE_WHEN_LOCKED_URI
 import com.android.launcher3.util.SimpleBroadcastReceiver
-import com.android.launcher3.widget.custom.CustomWidgetManager
 import javax.inject.Inject
 
 /** Utility class for initializing all model callbacks */
@@ -58,7 +57,6 @@ constructor(
     private val userCache: UserCache,
     private val settingsCache: SettingsCache,
     private val iconProvider: LawnchairIconProvider,
-    private val customWidgetManager: CustomWidgetManager,
     private val installSessionHelper: InstallSessionHelper,
     private val lifeCycle: DaggerSingletonTracker,
 ) {
@@ -120,9 +118,6 @@ constructor(
         lifeCycle.addCloseable {
             settingsCache.unregister(NOTIFICATION_BADGING_URI, notificationChanges)
         }
-
-        // Custom widgets
-        lifeCycle.addCloseable(customWidgetManager.addWidgetRefreshCallback(model::rebindCallbacks))
 
         // Install session changes
         lifeCycle.addCloseable(installSessionHelper.registerInstallTracker(modelCallbacks))

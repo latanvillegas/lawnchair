@@ -49,7 +49,6 @@ import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.IntSparseArrayMap
 import com.android.launcher3.util.PackageUserKey
-import com.android.launcher3.widget.model.WidgetsListBaseEntry
 import java.io.PrintWriter
 import java.util.Collections
 import java.util.function.Predicate
@@ -66,8 +65,6 @@ import javax.inject.Provider
 class BgDataModel
 @Inject
 constructor(
-    /** Entire list of widgets. */
-    @JvmField val widgetsModel: WidgetsModel,
     homeDataProvider: Provider<HomeScreenRepository?>,
     dumpManager: DumpManager,
     lifeCycle: DaggerSingletonTracker,
@@ -216,10 +213,6 @@ constructor(
      */
     @Synchronized
     fun updateShortcutPinnedState(context: Context, user: UserHandle) {
-        if (!BuildConfigs.WIDGETS_ENABLED) {
-            return
-        }
-
         // Collect all system shortcuts
         val result =
             ShortcutRequest(context, user)
@@ -403,8 +396,6 @@ constructor(
         /** Binds updated incremental download progress */
         fun bindIncrementalDownloadProgressUpdated(app: AppInfo) {}
 
-        /** Binds the app widgets to the providers that share widgets with the UI. */
-        fun bindAllWidgets(widgets: List<@JvmSuppressWildcards WidgetsListBaseEntry>) {}
 
         fun bindDeepShortcutMap(deepShortcutMap: HashMap<ComponentKey, Int>) {}
 

@@ -122,6 +122,7 @@ object SettingsSearchIndex {
             AppDrawer,
             R.string.app_drawer_label,
             R.string.app_drawer_label,
+            R.string.app_drawer_bg_color_label,
             R.string.background_opacity,
             R.string.work_profile_tab_container_background_label,
             R.string.app_drawer_columns,

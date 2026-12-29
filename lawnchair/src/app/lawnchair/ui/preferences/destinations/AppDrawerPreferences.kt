@@ -53,6 +53,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.util.IconSizeFactor
+import app.lawnchair.util.isThemeManagedDrawer
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
 
@@ -92,14 +93,18 @@ fun AppDrawerPreferences(
             AppDrawerHapticFeedbackPreference()
         }
         PreferenceGroup(heading = stringResource(R.string.style)) {
+            val drawerBackgroundAdapter = prefs2.appDrawerBackgroundColor.getAdapter()
+            val drawerBackground = drawerBackgroundAdapter.state.value
             ColorPreference(preference = prefs2.appDrawerBackgroundColor)
-            SliderPreference(
-                label = stringResource(id = R.string.background_opacity),
-                adapter = prefs.drawerOpacity.getAdapter(),
-                step = 0.1f,
-                valueRange = 0F..1F,
-                showAsPercentage = true,
-            )
+            if (!isThemeManagedDrawer(drawerBackground)) {
+                SliderPreference(
+                    label = stringResource(id = R.string.background_opacity),
+                    adapter = prefs.drawerOpacity.getAdapter(),
+                    step = 0.1f,
+                    valueRange = 0F..1F,
+                    showAsPercentage = true,
+                )
+            }
             ColorPreference(preference = prefs2.workProfileTabBackgroundColor)
             SwitchPreference(
                 label = stringResource(id = R.string.work_profile_tab_container_background_label),

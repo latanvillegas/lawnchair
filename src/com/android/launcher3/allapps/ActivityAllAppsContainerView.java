@@ -239,10 +239,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         pref2 = PreferenceManager2.getInstance(mActivityContext);
         pref = PreferenceManager.getInstance(mActivityContext);
         
-        mScrimColor = ColorTokens.AllAppsScrimColor.resolveColor(context);
+        boolean managedTheme = LawnchairUtilsKt.isThemeManagedDrawer(context);
+        int pureThemeColor = Utilities.isDarkTheme(context) ? Color.BLACK : Color.WHITE;
+        mScrimColor = managedTheme ? pureThemeColor : ColorTokens.AllAppsScrimColor.resolveColor(context);
         mHeaderThreshold = getResources().getDimensionPixelSize(
                 R.dimen.dynamic_grid_cell_border_spacing);
-        mHeaderProtectionColor = ColorTokens.AllAppsHeaderProtectionColor.resolveColor(context);
+        mHeaderProtectionColor = managedTheme ? pureThemeColor
+                : ColorTokens.AllAppsHeaderProtectionColor.resolveColor(context);
 
         mWorkManager = new WorkProfileManager(
                 mActivityContext.getSystemService(UserManager.class),
@@ -582,7 +585,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
         // Reset the base recycler view after transitioning home.
-        updateHeaderScroll(0);
+        int headerScrollOffset = mHeader != null
+                && PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())
+                ? mHeader.getCurrentRVScrollOffset() : 0;
+        if (mSearchUiManager.getEditText() != null && !isSearching()
+                && headerScrollOffset > 0 && headerScrollOffset <= mHeaderThreshold) {
+            float prog = Utilities.boundToRange(
+                    (float) headerScrollOffset / mHeaderThreshold, 0f, 1f);
+            mSearchUiManager.setBackgroundVisibility(true, 1 - prog);
+        }
+        updateHeaderScroll(headerScrollOffset);
         if (exitSearch) {
             // Reset the search bar and search RV after transitioning home.
             MAIN_EXECUTOR.getHandler().post(mSearchUiManager::resetSearch);
@@ -960,7 +972,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             var showHeaderBackground = PreferenceCacheExtensionsKt.firstCached(
                 pref2.getAppDrawerSearchBarBackground(), pref2);
             if (showHeaderBackground) {
-                opacity = pref.getDrawerOpacity().get();
+                opacity = LawnchairUtilsKt.getAllAppsEffectiveOpacity(mActivityContext);
             }
             opacity = MathUtils.clamp(opacity, 0f, 1f);
             return ColorUtils.setAlphaComponent(

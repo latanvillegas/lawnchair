@@ -20,7 +20,6 @@ package com.android.launcher3.dragndrop;
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_PIN_WIDGETS;
 
 import android.annotation.TargetApi;
-import android.appwidget.AppWidgetManager;
 import android.content.pm.LauncherApps.PinItemRequest;
 import android.graphics.Rect;
 import android.os.Build;
@@ -28,15 +27,11 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.DragEvent;
 import android.view.View;
-import android.widget.RemoteViews;
 
 import com.android.launcher3.DragSource;
 import com.android.launcher3.PendingAddItemInfo;
-import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
-import com.android.launcher3.widget.PendingAddWidgetInfo;
 import com.android.launcher3.widget.PendingItemDragHelper;
-import com.android.launcher3.widget.WidgetAddFlowHandler;
 
 /**
  * {@link DragSource} for handling drop from a different window. This object is initialized
@@ -64,7 +59,7 @@ public class PinItemDragListener extends BaseItemDragListener {
 
     @Override
     protected boolean onDragStart(DragEvent event) {
-        if (!mRequest.isValid()) {
+        if (!mRequest.isValid() || mRequest.getRequestType() != PinItemRequest.REQUEST_TYPE_SHORTCUT) {
             return false;
         }
         return super.onDragStart(event);
@@ -72,31 +67,12 @@ public class PinItemDragListener extends BaseItemDragListener {
 
     @Override
     protected PendingItemDragHelper createDragHelper() {
-        final PendingAddItemInfo item;
-        if (mRequest.getRequestType() == PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-            item = new PendingAddShortcutInfo(
+        final PendingAddItemInfo item = new PendingAddShortcutInfo(
                     new PinShortcutRequestActivityInfo(mRequest, mLauncher));
-        } else {
-            // mRequest.getRequestType() == PinItemRequestCompat.REQUEST_TYPE_APPWIDGET
-            LauncherAppWidgetProviderInfo providerInfo =
-                    LauncherAppWidgetProviderInfo.fromProviderInfo(
-                            mLauncher, mRequest.getAppWidgetProviderInfo(mLauncher));
-            final PinWidgetFlowHandler flowHandler =
-                    new PinWidgetFlowHandler(providerInfo, mRequest);
-            item = new PendingAddWidgetInfo(providerInfo, CONTAINER_PIN_WIDGETS) {
-                @Override
-                public WidgetAddFlowHandler getHandler() {
-                    return flowHandler;
-                }
-            };
-        }
         View view = new View(mLauncher);
         view.setTag(item);
 
         PendingItemDragHelper dragHelper = new PendingItemDragHelper(view);
-        if (mRequest.getRequestType() == PinItemRequest.REQUEST_TYPE_APPWIDGET) {
-            dragHelper.setRemoteViewsPreview(getPreview(mRequest), mPreviewScale);
-        }
         return dragHelper;
     }
 
@@ -104,14 +80,5 @@ public class PinItemDragListener extends BaseItemDragListener {
     protected void postCleanup() {
         super.postCleanup();
         mCancelSignal.cancel();
-    }
-
-    public static RemoteViews getPreview(PinItemRequest request) {
-        Bundle extras = request.getExtras();
-        if (extras != null &&
-                extras.get(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW) instanceof RemoteViews) {
-            return (RemoteViews) extras.get(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW);
-        }
-        return null;
     }
 }

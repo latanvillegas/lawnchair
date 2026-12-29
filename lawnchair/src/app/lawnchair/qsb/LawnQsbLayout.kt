@@ -155,16 +155,6 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
 
-        if (searchProvider == Google) {
-            repeatOnAttached {
-                val forceWebsite = preferenceManager2.hotseatQsbForceWebsite.get()
-                forceWebsite
-                    .flatMapLatest {
-                        if (it) Google.getSearchIntent(context) else flowOf(null)
-                    }
-                    .collect()
-            }
-        }
     }
 
     private fun openOptions() {

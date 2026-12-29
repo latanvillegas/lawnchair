@@ -23,7 +23,6 @@ import com.android.launcher3.model.ModelUtils.currentScreenContentFilter
 import com.android.launcher3.model.StringCache
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.ItemInfo
-import com.android.launcher3.model.data.PredictedContainerInfo
 import com.android.launcher3.model.data.WorkspaceData
 import com.android.launcher3.popup.PopupContainerWithArrow
 import com.android.launcher3.util.ComponentKey
@@ -39,7 +38,6 @@ import com.android.launcher3.util.Preconditions
 import com.android.launcher3.util.RunnableList
 import com.android.launcher3.util.TraceHelper
 import com.android.launcher3.util.ViewOnDrawExecutor
-import com.android.launcher3.widget.model.WidgetsListBaseEntry
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Predicate
@@ -81,8 +79,6 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         launcher.dragController.cancelDrag()
         launcher.workspace.clearDropTargets()
         launcher.workspace.removeAllWorkspaceScreens()
-        // Avoid clearing the widget update listeners for staying up-to-date with widget info
-        launcher.appWidgetHolder.clearWidgetViews()
         // TODO(b/335141365): Remove this log after the bug is fixed.
         Log.d(
             TAG,
@@ -243,10 +239,6 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         val itemsToRebind = workspace.updateContainerItems(updates, launcher)
         PopupContainerWithArrow.dismissInvalidPopup(launcher)
 
-        updates
-            .mapNotNull { if (it is PredictedContainerInfo) it else null }
-            .forEach { launcher.bindPredictedContainerInfo(it) }
-
         if (itemsToRebind.isEmpty()) return
         workspace.removeItemsByMatcher(ItemInfoMatcher.ofItems(itemsToRebind), false)
         itemsToRebind
@@ -268,10 +260,6 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         launcher.workspace.removeItemsByMatcher(matcher, true)
         launcher.dragController.onAppsRemoved(matcher)
         PopupContainerWithArrow.dismissInvalidPopup(launcher)
-    }
-
-    override fun bindAllWidgets(allWidgets: List<WidgetsListBaseEntry>) {
-        launcher.widgetPickerDataProvider.setWidgets(allWidgets)
     }
 
     /** Returns the ids of the workspaces to bind. */
@@ -514,17 +502,14 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         // Separate the items that are on the current screen, and all the other remaining items
         val currentWorkspaceItems = ArrayList<ItemInfo>()
         val otherWorkspaceItems = ArrayList<ItemInfo>()
-        val currentAppWidgets = ArrayList<ItemInfo>()
-        val otherAppWidgets = ArrayList<ItemInfo>()
 
         val currentScreenCheck = currentScreenContentFilter(currentScreenIds)
         itemIdMap.forEach { item: ItemInfo ->
+            if (WIDGET_FILTER.test(item)) return@forEach
             if (currentScreenCheck.test(item)) {
-                (if (WIDGET_FILTER.test(item)) currentAppWidgets else currentWorkspaceItems).add(
-                    item
-                )
+                currentWorkspaceItems.add(item)
             } else if (item.container == CONTAINER_DESKTOP) {
-                (if (WIDGET_FILTER.test(item)) otherAppWidgets else otherWorkspaceItems).add(item)
+                otherWorkspaceItems.add(item)
             }
         }
 
@@ -543,15 +528,9 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         // Load items on the current page.
         if (Flags.enableWorkspaceInflation()) {
             inflateAsyncAndBind(currentWorkspaceItems, MAIN_EXECUTOR)
-            inflateAsyncAndBind(currentAppWidgets, MAIN_EXECUTOR)
         } else {
             bindItemsInChunks(currentWorkspaceItems, ITEMS_CHUNK, MAIN_EXECUTOR)
-            bindItemsInChunks(currentAppWidgets, 1, MAIN_EXECUTOR)
         }
-
-        itemIdMap
-            .mapNotNull { if (it is PredictedContainerInfo) it else null }
-            .forEach { executeCallbacksTask { launcher.bindPredictedContainerInfo(it) } }
 
         val pendingTasks = RunnableList()
         val pendingExecutor = Executor { pendingTasks.add(it) }
@@ -563,7 +542,6 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
             Log.d(TAG, "Starting async inflation")
             Executors.MODEL_EXECUTOR.execute {
                 inflateAsyncAndBind(otherWorkspaceItems, pendingExecutor)
-                inflateAsyncAndBind(otherAppWidgets, pendingExecutor)
                 setupPendingBind(pendingExecutor)
 
                 // Wait for the async inflation to complete and then notify the completion
@@ -573,7 +551,6 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         } else {
             Log.d(TAG, "Starting sync inflation")
             bindItemsInChunks(otherWorkspaceItems, ITEMS_CHUNK, pendingExecutor)
-            bindItemsInChunks(otherAppWidgets, 1, pendingExecutor)
             setupPendingBind(pendingExecutor)
             onCompleteSignal.executeAllAndDestroy()
         }
@@ -581,9 +558,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         // Only include the first level items on desktop (excluding folder contents) for item count
         val workspaceItemCount =
             currentWorkspaceItems.size +
-                otherWorkspaceItems.size +
-                currentAppWidgets.size +
-                otherAppWidgets.size
+                otherWorkspaceItems.size
         executeCallbacksTask {
             onInitialBindComplete(
                 currentScreenIds,

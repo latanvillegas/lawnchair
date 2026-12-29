@@ -33,18 +33,14 @@ import com.android.launcher3.AutoInstallsLayout.LayoutParserCallback
 import com.android.launcher3.AutoInstallsLayout.SourceResources
 import com.android.launcher3.AutoInstallsLayout.TAG_WORKSPACE
 import com.android.launcher3.AutoInstallsLayout.USER_TYPE_WORK
-import com.android.launcher3.LauncherSettings.Favorites.APPWIDGET_PROVIDER
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT
 import com.android.launcher3.LauncherSettings.Favorites.INTENT
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
-import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
 import com.android.launcher3.LauncherSettings.Favorites.PROFILE_ID
-import com.android.launcher3.LauncherSettings.Favorites.SPANX
-import com.android.launcher3.LauncherSettings.Favorites.SPANY
 import com.android.launcher3.LauncherSettings.Favorites._ID
 import com.android.launcher3.LauncherSettings.Favorites.containerToString
 import com.android.launcher3.dagger.LauncherAppComponent
@@ -60,7 +56,6 @@ import com.android.launcher3.util.TestUtil
 import com.android.launcher3.util.UserIconInfo
 import com.android.launcher3.util.UserIconInfo.TYPE_MAIN
 import com.android.launcher3.util.UserIconInfo.TYPE_WORK
-import com.android.launcher3.widget.LauncherWidgetHolder
 import com.google.common.truth.Truth.assertThat
 import dagger.BindsInstance
 import dagger.Component
@@ -85,7 +80,6 @@ class AutoInstallsLayoutTest {
 
     private val callback: MyCallback = MyCallback()
 
-    @Mock lateinit var widgetHolder: LauncherWidgetHolder
     @Mock lateinit var db: SQLiteDatabase
 
     @Test
@@ -146,20 +140,23 @@ class AutoInstallsLayoutTest {
     }
 
     @Test
-    fun widget_added_to_home() {
-        LauncherLayoutBuilder()
-            .atWorkspace(1, 1, 0)
-            .putWidget("p1", "c1", 2, 3)
-            .toAutoInstallsLayout()
-            .loadLayout(db)
+    fun legacy_widget_ignored_without_losing_following_icon() {
+        val xml = """
+            <workspace>
+                <appwidget packageName="p1" className="c1" screen="0" x="0" y="0"
+                    spanX="2" spanY="3">
+                    <extra key="legacy" value="ignored"/>
+                </appwidget>
+                <autoinstall packageName="p2" className="c2" screen="0" x="2" y="0"/>
+            </workspace>
+        """.trimIndent()
+        val result = autoInstallsLayout(xml).loadLayout(db)
 
+        assertThat(result).isEqualTo(1)
         assertThat(callback.items.size).isEqualTo(1)
-        assertThat(callback.items[0][ITEM_TYPE]).isEqualTo(ITEM_TYPE_APPWIDGET)
-        assertThat(callback.items[0][CONTAINER]).isEqualTo(CONTAINER_DESKTOP)
-        assertThat(callback.items[0][APPWIDGET_PROVIDER])
-            .isEqualTo(ComponentName("p1", "c1").flattenToString())
-        assertThat(callback.items[0][SPANX]).isEqualTo(2.toString())
-        assertThat(callback.items[0][SPANY]).isEqualTo(3.toString())
+        assertThat(callback.items[0][ITEM_TYPE]).isEqualTo(ITEM_TYPE_APPLICATION)
+        assertThat(callback.items[0][INTENT])
+            .isEqualTo(AppInfo.makeLaunchIntent(ComponentName("p2", "c2")).toUri(0))
     }
 
     @Test
@@ -220,13 +217,14 @@ class AutoInstallsLayoutTest {
         assertThat(callback.items[0][PROFILE_ID]).isEqualTo(20)
     }
 
-    private fun LauncherLayoutBuilder.toAutoInstallsLayout() =
+    private fun LauncherLayoutBuilder.toAutoInstallsLayout() = autoInstallsLayout(build())
+
+    private fun autoInstallsLayout(xml: String) =
         AutoInstallsLayout(
             targetContext,
-            widgetHolder,
             callback,
             SourceResources.wrap(targetContext.resources),
-            { Xml.newPullParser().also { it.setInput(StringReader(build())) } },
+            { Xml.newPullParser().also { it.setInput(StringReader(xml)) } },
             TAG_WORKSPACE,
         )
 

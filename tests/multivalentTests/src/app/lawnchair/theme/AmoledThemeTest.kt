@@ -16,7 +16,6 @@ import app.lawnchair.util.resolveAllAppsBaseColor
 import com.android.launcher3.R
 import com.android.launcher3.util.Themes
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -50,9 +49,20 @@ class AmoledThemeTest {
     }
 
     @Test
-    fun lightComposeSchemeIsUnchanged() {
-        val original = lightColorScheme()
-        assertSame(original, original.withAmoledSurfaces(isDark = false))
+    fun lightComposeSurfacesAreWhiteWithoutChangingAccents() {
+        val original = lightColorScheme(primary = Color.Yellow, secondary = Color.Cyan)
+        val scheme = original.withAmoledSurfaces(isDark = false)
+        listOf(
+            scheme.background, scheme.surface, scheme.surfaceBright, scheme.surfaceDim,
+            scheme.surfaceContainerHighest, scheme.surfaceContainerHigh, scheme.surfaceContainer,
+            scheme.surfaceContainerLow, scheme.surfaceContainerLowest,
+        ).forEach { assertEquals(Color.White, it) }
+        assertEquals(Color.Transparent, scheme.surfaceTint)
+        assertEquals(original.primary, scheme.primary)
+        assertEquals(original.secondary, scheme.secondary)
+        assertEquals(original.onSurface, scheme.onSurface)
+        assertEquals(original.surfaceVariant, scheme.surfaceVariant)
+        assertEquals(original.outlineVariant, scheme.outlineVariant)
     }
 
     @Test
@@ -93,14 +103,13 @@ class AmoledThemeTest {
             )
         }
 
-        assertEquals(
-            ColorTokens.Neutral1_50.resolveColor(context, scheme, UiColorMode.Light),
-            ColorTokens.ColorBackground.resolveColor(context, scheme, UiColorMode.Light),
-        )
+        backgrounds.forEach { token ->
+            assertEquals(Color.White.toArgb(), token.resolveColor(context, scheme, UiColorMode.Light))
+        }
     }
 
     @Test
-    fun drawerSystemColorIsBlackInDarkModeButExplicitColorsAndLightModeRemainIntact() {
+    fun drawerSystemColorFollowsThemeAndPreservesExplicitColors() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val fallback = Color.White.toArgb()
         assertEquals(Color.Black.toArgb(), resolveAllAppsBaseColor(context, ColorOption.SystemAccent, fallback, true))
@@ -109,11 +118,7 @@ class AmoledThemeTest {
         val custom = ColorOption.CustomColor(0xff336699)
         assertEquals(custom.color, resolveAllAppsBaseColor(context, custom, fallback, true))
         assertEquals(custom.color, resolveAllAppsBaseColor(context, custom, fallback, false))
-        val systemLight = ColorOption.SystemAccent.colorPreferenceEntry.lightColor(context)
-        assertEquals(
-            androidx.core.graphics.ColorUtils.setAlphaComponent(if (systemLight == 0) fallback else systemLight, 255),
-            resolveAllAppsBaseColor(context, ColorOption.SystemAccent, fallback, false),
-        )
+        assertEquals(Color.White.toArgb(), resolveAllAppsBaseColor(context, ColorOption.SystemAccent, Color.Red.toArgb(), false))
     }
 
     @Test
@@ -127,6 +132,11 @@ class AmoledThemeTest {
             val themed = ContextThemeWrapper(context, style)
             assertEquals(Color.Black.toArgb(), Themes.getAttrColor(themed, android.R.attr.colorBackground))
             assertEquals(Color.Black.toArgb(), Themes.getAttrColor(themed, android.R.attr.colorBackgroundFloating))
+        }
+        listOf(R.style.AppTheme, R.style.AppTheme_DarkText, R.style.AppTheme_DarkMainColor).forEach { style ->
+            val themed = ContextThemeWrapper(context, style)
+            assertEquals(Color.White.toArgb(), Themes.getAttrColor(themed, android.R.attr.colorBackground))
+            assertEquals(Color.White.toArgb(), Themes.getAttrColor(themed, android.R.attr.colorBackgroundFloating))
         }
     }
 }

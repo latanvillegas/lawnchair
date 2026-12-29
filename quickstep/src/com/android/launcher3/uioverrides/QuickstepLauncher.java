@@ -58,7 +58,6 @@ import static com.android.launcher3.popup.SystemShortcut.REMOVE;
 import static com.android.launcher3.popup.SystemShortcut.UNINSTALL_APP;
 import static com.android.launcher3.taskbar.LauncherTaskbarUIController.ALL_APPS_PAGE_PROGRESS_INDEX;
 import static com.android.launcher3.taskbar.LauncherTaskbarUIController.MINUS_ONE_PAGE_PROGRESS_INDEX;
-import static com.android.launcher3.taskbar.LauncherTaskbarUIController.WIDGETS_PAGE_PROGRESS_INDEX;
 import static com.android.launcher3.testing.shared.TestProtocol.HINT_STATE_ORDINAL;
 import static com.android.launcher3.testing.shared.TestProtocol.HINT_STATE_TWO_BUTTON_ORDINAL;
 import static com.android.launcher3.testing.shared.TestProtocol.OVERVIEW_STATE_ORDINAL;
@@ -129,16 +128,13 @@ import com.android.launcher3.allapps.AllAppsRecyclerView;
 import com.android.launcher3.anim.AnimatorPlaybackController;
 import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.apppairs.AppPairIcon;
-import com.android.launcher3.appprediction.PredictionRowView;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.desktop.DesktopRecentsTransitionController;
-import com.android.launcher3.hybridhotseat.HotseatPredictionController;
 import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.logging.StatsLogManager.StatsLogger;
 import com.android.launcher3.model.WellbeingModel;
 import com.android.launcher3.model.data.ItemInfo;
-import com.android.launcher3.model.data.PredictedContainerInfo;
 import com.android.launcher3.popup.SystemShortcut;
 import com.android.launcher3.proxy.ProxyActivityStarter;
 import com.android.launcher3.statehandlers.DepthController;
@@ -248,10 +244,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     protected static final String RING_APPEAR_ANIMATION_PREFIX = "RingAppearAnimation\t";
 
-    private PredictedContainerInfo mAllAppsPredictions;
-    // LC-Note: Lawnchair Prediction
-    private PredictedContainerInfo mHotseatPredictions;
-    private HotseatPredictionController mHotseatPredictionController;
     private DepthController mDepthController;
     private QuickstepTransitionManager mAppTransitionManager;
 
@@ -278,7 +270,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     private SafeCloseable mViewCapture;
 
-    private boolean mEnableWidgetDepth;
 
     private boolean mIsPredictiveBackToHomeInProgress;
 
@@ -311,10 +302,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     protected void setupViews() {
-        // pE-TODO(CompatTier2): Android 9/10/11 support
-        if (ATLEAST_S) {
-            getAppWidgetHolder().setOnViewCreationCallback(new QuickstepInteractionHandler(this));
-        }
         mDepthController = new DepthController(this);
         mOverviewBlurEnabled = isOverviewBackgroundBlurEnabled();
         getTheme().applyStyle(getOverviewBlurStyleResId(), true);
@@ -353,9 +340,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (DesktopModeStatus.canEnterDesktopModeOrShowAppHandle(this)) {
             mSplitSelectStateController.initSplitFromDesktopController(this);
         }
-        mHotseatPredictionController = new HotseatPredictionController(this);
 
-        mEnableWidgetDepth = LawnchairApp.isRecentsEnabled() ? SystemProperties.getBoolean("ro.launcher.depth.widget", true) : false;
         getWorkspace().addOverlayCallback(progress ->
                 onTaskbarInAppDisplayProgressUpdate(progress, MINUS_ONE_PAGE_PROGRESS_INDEX));
         if (Utilities.ATLEAST_U) {
@@ -375,51 +360,12 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         StatsLogger logger = statsLogManager.logger().withItemInfo(info).withInstanceId(instanceId);
 
-        if (mAllAppsPredictions != null
-                && (info.itemType == ITEM_TYPE_APPLICATION
-                || info.itemType == ITEM_TYPE_DEEP_SHORTCUT)) {
-            List<ItemInfo> items = mAllAppsPredictions.getContents();
-            int count = items.size();
-            for (int i = 0; i < count; i++) {
-                ItemInfo targetInfo = items.get(i);
-                if (targetInfo.itemType == info.itemType
-                        && targetInfo.user.equals(info.user)
-                        && Objects.equals(targetInfo.getIntent(), info.getIntent())) {
-                    logger.withRank(i);
-                    break;
-                }
-            }
-        }
         logger.log(LAUNCHER_APP_LAUNCH_TAP);
-
-        mHotseatPredictionController.logLaunchedAppRankingInfo(info, instanceId);
-    }
-
-    @Override
-    protected void completeAddShortcut(Intent data, int container, int screenId, int cellX,
-            int cellY, PendingRequestArgs args) {
-        if (container == CONTAINER_HOTSEAT) {
-            mHotseatPredictionController.onDeferredDrop(cellX, cellY);
-        }
-        super.completeAddShortcut(data, container, screenId, cellX, cellY, args);
     }
 
     @Override
     protected LauncherAccessibilityDelegate createAccessibilityDelegate() {
         return new QuickstepAccessibilityDelegate(this);
-    }
-
-    /**
-     * Returns Prediction controller for hybrid hotseat
-     */
-    public HotseatPredictionController getHotseatPredictionController() {
-        return mHotseatPredictionController;
-    }
-
-    @Override
-    public void enableHotseatEdu(boolean enable) {
-        super.enableHotseatEdu(enable);
-        mHotseatPredictionController.enableHotseatEdu(enable);
     }
 
     /**
@@ -433,46 +379,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         onStateOrResumeChanging(false /* inTransition */);
-    }
-
-    @Override
-    public RunnableList startActivitySafely(View v, Intent intent, ItemInfo item) {
-        // LC-Note: There are Lawnchair Prediction changes here.
-        
-        PredictionRowView<?> predictionRowView = getPredictionRowView();
-        // Pause the prediction row updates until the transition (if it exists) ends.
-        if (predictionRowView != null) {
-            predictionRowView.setPredictionUiUpdatePaused(true);
-        }
-        RunnableList result = super.startActivitySafely(v, intent, item);
-        if (result == null) {
-            reapplyPredictionUi();
-        } else {
-            result.add(this::reapplyPredictionUi);
-        }
-        return result;
-    }
-
-    // LC-Note: Lawnchair Prediction
-    @Nullable
-    private PredictionRowView<?> getPredictionRowView() {
-        return getAppsView() == null
-                ? null
-                : getAppsView().getFloatingHeaderView().findFixedRowByType(PredictionRowView.class);
-    }
-
-    // LC-Note: Lawnchair Prediction
-    private void reapplyPredictionUi() {
-        PredictionRowView<?> predictionRowView = getPredictionRowView();
-        if (predictionRowView != null) {
-            predictionRowView.setPredictionUiUpdatePaused(false);
-            if (mAllAppsPredictions != null) {
-                predictionRowView.setPredictedApps(mAllAppsPredictions.getContents());
-            }
-        }
-        if (mHotseatPredictionController != null && mHotseatPredictions != null) {
-            mHotseatPredictionController.setPredictedItems(mHotseatPredictions);
-        }
     }
 
     @Override
@@ -540,7 +446,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     public Stream<SystemShortcut.Factory> getSupportedShortcuts(int container) {
         // Order matters as it affects order of appearance in popup container
         List<SystemShortcut.Factory> shortcuts = new ArrayList(Arrays.asList(
-                APP_INFO, WellbeingModel.SHORTCUT_FACTORY, mHotseatPredictionController));
+                APP_INFO, WellbeingModel.SHORTCUT_FACTORY));
 
         if (LawnchairApp.isRecentsEnabled()) {
             shortcuts.addAll(getSplitShortcuts());
@@ -606,36 +512,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     }
 
     @Override
-    public void bindPredictedContainerInfo(PredictedContainerInfo info) {
-        // LC-Note: There are Lawnchair Prediction changes here.
-        super.bindPredictedContainerInfo(info);
-        switch (info.id) {
-            case Favorites.CONTAINER_ALL_APPS_PREDICTION:
-                mAllAppsPredictions = info;
-                PredictionRowView<?> predictionRowView = getPredictionRowView();
-                if (predictionRowView != null) {
-                    predictionRowView.setPredictedApps(info.getContents());
-                }
-                break;
-            case Favorites.CONTAINER_HOTSEAT_PREDICTION:
-                mHotseatPredictions = info;
-                if (mHotseatPredictionController != null) {
-                    mHotseatPredictionController.setPredictedItems(info);
-                }
-                break;
-            case Favorites.CONTAINER_WIDGETS_PREDICTION:
-                getWidgetPickerDataProvider().setWidgetRecommendations(info.getContents());
-                break;
-        }
-    }
-
-    @Override
-    public void bindWorkspaceComponentsRemoved(Predicate<ItemInfo> matcher) {
-        super.bindWorkspaceComponentsRemoved(matcher);
-        mHotseatPredictionController.onModelItemsRemoved(matcher);
-    }
-
-    @Override
     public void onDestroy() {
         if (mAppTransitionManager != null) {
             mAppTransitionManager.onActivityDestroyed();
@@ -666,7 +542,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         }
 
         super.onDestroy();
-        mHotseatPredictionController.destroy();
         if (mViewCapture != null) mViewCapture.close();
         if (Utilities.ATLEAST_U) {
             removeBackAnimationCallback(mSplitSelectStateController.getSplitBackHandler());
@@ -919,8 +794,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     protected void onResume() {
         super.onResume();
 
-        reapplyPredictionUi();
-
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onResume();
         }
@@ -1028,17 +901,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     }
 
     @Override
-    public void onWidgetsTransition(float progress) {
-        super.onWidgetsTransition(progress);
-        onTaskbarInAppDisplayProgressUpdate(progress, WIDGETS_PAGE_PROGRESS_INDEX);
-        if (mEnableWidgetDepth) {
-            getDepthController().widgetDepth.setValue(Utilities.mapToRange(
-                    progress, 0f, 1f, 0f,
-                    getDeviceProfile().getBottomSheetProfile().getBottomSheetDepth(), EMPHASIZED));
-        }
-    }
-
-    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         return tryHandleBackKey(event) || super.dispatchKeyEvent(event);
     }
@@ -1055,7 +917,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             return false;
         }
 
-        if (Utilities.ATLEAST_U) getOnBackAnimationCallback().onBackInvoked();
+        if (!Utilities.ATLEAST_U) {
+            return false;
+        }
+
+        getOnBackAnimationCallback().onBackInvoked();
         return true;
     }
 
@@ -1647,13 +1513,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (mAppTransitionManager != null) {
             mAppTransitionManager.dump(prefix + "\t" + RING_APPEAR_ANIMATION_PREFIX, writer);
         }
-        if (mHotseatPredictionController != null) {
-            mHotseatPredictionController.dump(prefix, writer);
-        }
-        PredictionRowView<?> predictionRowView =
-                getAppsView().getFloatingHeaderView().findFixedRowByType(
-                        PredictionRowView.class);
-        predictionRowView.dump(prefix, writer);
     }
 
     /**

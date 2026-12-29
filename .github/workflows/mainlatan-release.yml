@@ -143,7 +143,9 @@ jobs:
           cp "${apks[0]}" "$apk"
 
           tools="$ANDROID_HOME/build-tools/37.0.0"
-          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/cert-report.txt"
+          "$tools/apksigner" verify --verbose "$apk"
+          # Android 13+ may select only v3 for verification. Inspect v2 and v3 explicitly.
+          "$tools/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/cert-report.txt"
           grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/cert-report.txt"
           grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/cert-report.txt"
           grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' "$RUNNER_TEMP/cert-report.txt"
@@ -180,6 +182,28 @@ jobs:
           import struct, sys, zipfile
           count = 0
           with zipfile.ZipFile(sys.argv[1]) as apk:
+              # Read minSdkVersion from the binary AndroidManifest.xml resource map.
+              manifest = apk.read("AndroidManifest.xml")
+              resource_ids = ()
+              min_sdks = []
+              pos = struct.unpack_from("<H", manifest, 2)[0]
+              while pos + 8 <= len(manifest):
+                  kind, header_size, chunk_size = struct.unpack_from("<HHI", manifest, pos)
+                  assert 8 <= header_size <= chunk_size and pos + chunk_size <= len(manifest), "Invalid manifest chunk"
+                  if kind == 0x0180:
+                      resource_ids = tuple(v[0] for v in struct.iter_unpack("<I", manifest[pos+header_size:pos+chunk_size]))
+                  elif kind == 0x0102:
+                      attr_start, attr_size, attr_count = struct.unpack_from("<HHH", manifest, pos+24)
+                      assert attr_size >= 20
+                      for i in range(attr_count):
+                          offset = pos + 16 + attr_start + i * attr_size
+                          attr_id = struct.unpack_from("<I", manifest, offset+4)[0]
+                          if attr_id < len(resource_ids) and resource_ids[attr_id] == 0x0101020c:
+                              assert manifest[offset+15] in (0x10, 0x11), "minSdkVersion must be integer"
+                              min_sdks.append(struct.unpack_from("<I", manifest, offset+16)[0])
+                  pos += chunk_size
+              assert min_sdks == [33], ("Expected Android 13+ minSdk", min_sdks)
+              print("Binary manifest minSdk 33 PASS")
               for name in apk.namelist():
                   if not name.startswith(("lib/arm64-v8a/", "lib/x86_64/")) or not name.endswith(".so"):
                       continue

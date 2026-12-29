@@ -77,7 +77,6 @@ import com.android.launcher3.util.ItemInflater;
 import com.android.launcher3.util.LauncherBindableItemsContainer;
 import com.android.launcher3.util.window.WindowManagerProxy;
 import com.android.launcher3.views.BaseDragLayer;
-import com.android.launcher3.widget.LauncherWidgetHolder;
 
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import java.util.ArrayList;
@@ -111,9 +110,6 @@ public class LauncherPreviewRenderer extends BaseContext
     private final Map<Integer, CellLayout> mWorkspaceScreens = new HashMap<>();
     private final ItemInflater<LauncherPreviewRenderer> mItemInflater;
 
-    // LC-Note: (we don't use QSB preview)
-    private int mWorkspaceSearchContainer = R.layout.smartspace_container;
-    private final PreferenceManager2 mPreferenceManager2;
 
     public LauncherPreviewRenderer(Context context,
             int workspaceScreenId,
@@ -131,12 +127,10 @@ public class LauncherPreviewRenderer extends BaseContext
             @Nullable InvariantDeviceProfile previewIdp) {
 
         super(context, themeRes);
-        mPreferenceManager2 = PreferenceManager2.getInstance(context);
         
         mUiHandler = new Handler(Looper.getMainLooper());
         mIdp = previewIdp != null ? previewIdp : InvariantDeviceProfile.INSTANCE.get(context);
-        mDp = getDeviceProfileForPreview(context).toBuilder(context)
-                .setViewScaleProvider(new PreviewScaleProvider(this)).build();
+        mDp = getDeviceProfileForPreview(context).toBuilder(context).build();
         Rect insets = getInsets(context);
         mDp.updateInsets(insets);
 
@@ -180,16 +174,8 @@ public class LauncherPreviewRenderer extends BaseContext
             mWorkspaceScreens.put(workspaceScreenId, firstScreen);
         }
 
-        LauncherWidgetHolder widgetHolder = LauncherComponentProvider.get(this)
-                .getWidgetHolderFactory().newInstance(this);
-        if (wallpaperColorResources != null) {
-            widgetHolder.setOnViewCreationCallback(
-                    v -> v.setColorResources(wallpaperColorResources));
-        }
-
         mItemInflater = new ItemInflater<>(
                 this,
-                widgetHolder,
                 view -> { },
                 (view, b) -> { },
                 mHotseat
@@ -200,7 +186,6 @@ public class LauncherPreviewRenderer extends BaseContext
             @Override
             public void onDestroy(@NonNull LifecycleOwner owner) {
                 model.removeCallbacks(LauncherPreviewRenderer.this);
-                widgetHolder.destroy();
             }
         });
     }
@@ -346,21 +331,6 @@ public class LauncherPreviewRenderer extends BaseContext
         itemIdMap.stream()
                 .filter(currentScreenContentFilter(IntSet.wrap(mWorkspaceScreens.keySet())))
                 .forEach(this::inflateAndAdd);
-        populateHotseatPredictions(itemIdMap);
-
-        // Add first page QSB
-        if (PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getEnableSmartspace())) {
-            CellLayout firstScreen = mWorkspaceScreens.get(FIRST_SCREEN_ID);
-            if (firstScreen != null) {
-                View qsb = mHomeElementInflater.inflate(mWorkspaceSearchContainer, firstScreen, false);
-                // TODO: set bgHandler on qsb when it is BaseTemplateCard, which requires API
-                //  changes.
-                CellLayoutLayoutParams lp = new CellLayoutLayoutParams(
-                        0, 0, firstScreen.getCountX(), 1);
-                lp.canReorder = false;
-                firstScreen.addViewToCellLayout(qsb, 0, R.id.search_container_workspace, lp, true);
-            }
-        }
         measureAndLayoutRootView();
         dispatchVisibilityAggregated(mRootView, true);
         measureAndLayoutRootView();
@@ -372,34 +342,6 @@ public class LauncherPreviewRenderer extends BaseContext
     @Override
     public void bindItemsUpdated(@NonNull Set<ItemInfo> updates) {
         updateContainerItems(updates, this);
-    }
-
-    private void populateHotseatPredictions(WorkspaceData itemIdMap) {
-        List<ItemInfo> predictions = itemIdMap.getPredictedContents(CONTAINER_HOTSEAT_PREDICTION);
-        int predictionIndex = 0;
-        int totalHotseatSlots = mDp.numShownHotseatIcons * mDp.numHotseatRows;
-        for (int rank = 0; rank < totalHotseatSlots; rank++) {
-            if (predictions.size() <= predictionIndex) continue;
-
-            int cellX = mHotseat.getCellXFromOrder(rank);
-            int cellY = mHotseat.getCellYFromOrder(rank);
-            CellLayout page = mHotseat.getPageAt(mHotseat.getPageFromOrder(rank));
-            if (page == null || page.isOccupied(cellX, cellY)) continue;
-
-            WorkspaceItemInfo itemInfo =
-                    new WorkspaceItemInfo((WorkspaceItemInfo) predictions.get(predictionIndex));
-            predictionIndex++;
-            itemInfo.rank = rank;
-            itemInfo.cellX = cellX;
-            itemInfo.cellY = cellY;
-            itemInfo.screenId = rank;
-            inflateAndAdd(itemInfo);
-        }
-    }
-    
-    // LC-Note: LC stuff that set the search container of preview (but we dont use it as search container)
-    public void setWorkspaceSearchContainer(int resId) {
-        mWorkspaceSearchContainer = resId;
     }
 
     private void inflateAndAdd(ItemInfo itemInfo) {

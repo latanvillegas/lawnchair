@@ -32,7 +32,7 @@
         android:inflatedId="@id/icon" />
 
     <com.android.quickstep.views.DesktopTaskContentView
-        android:id="@+id/desktop_content"
+        android:id="@id/desktop_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 

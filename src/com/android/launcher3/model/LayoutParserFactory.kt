@@ -34,7 +34,6 @@ import com.android.launcher3.LauncherSettings.Settings
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.util.IOUtils
 import com.android.launcher3.util.Partner
-import com.android.launcher3.widget.LauncherWidgetHolder
 import java.io.StringReader
 import javax.inject.Inject
 
@@ -46,14 +45,13 @@ open class LayoutParserFactory
 constructor(@ApplicationContext private val context: Context) {
 
     open fun createExternalLayoutParser(
-        widgetHolder: LauncherWidgetHolder,
         openHelper: DatabaseHelper,
     ): AutoInstallsLayout? {
 
-        createWorkspaceLoaderFromAppRestriction(widgetHolder, openHelper)?.let {
+        createWorkspaceLoaderFromAppRestriction(openHelper)?.let {
             return it
         }
-        AutoInstallsLayout.get(context, widgetHolder, openHelper)?.let {
+        AutoInstallsLayout.get(context, openHelper)?.let {
             return it
         }
 
@@ -63,7 +61,6 @@ constructor(@ApplicationContext private val context: Context) {
             if (workspaceResId != 0) {
                 return DefaultLayoutParser(
                     context,
-                    widgetHolder,
                     openHelper,
                     partner.resources,
                     workspaceResId,
@@ -79,7 +76,6 @@ constructor(@ApplicationContext private val context: Context) {
      * @return the loader if the restrictions are set and the resource exists; null otherwise.
      */
     private fun createWorkspaceLoaderFromAppRestriction(
-        widgetHolder: LauncherWidgetHolder,
         openHelper: DatabaseHelper,
     ): AutoInstallsLayout? {
         val systemLayoutProvider =
@@ -108,7 +104,6 @@ constructor(@ApplicationContext private val context: Context) {
                     )
                     .use {
                         return getAutoInstallsLayoutFromIS(
-                            widgetHolder,
                             openHelper,
                             String(IOUtils.toByteArray(it)),
                         )
@@ -132,7 +127,6 @@ constructor(@ApplicationContext private val context: Context) {
                 Log.d(TAG, "Loading layout from $systemLayoutProvider")
                 val res = pm.getResourcesForApplication(pi.applicationInfo)
                 return getAutoInstallsLayoutFromIS(
-                    widgetHolder,
                     openHelper,
                     String(IOUtils.toByteArray(it)),
                     SourceResources.wrap(res),
@@ -146,7 +140,6 @@ constructor(@ApplicationContext private val context: Context) {
 
     @Throws(Exception::class)
     protected fun getAutoInstallsLayoutFromIS(
-        widgetHolder: LauncherWidgetHolder,
         openHelper: DatabaseHelper,
         xml: String,
         res: SourceResources = SourceResources.wrap(Resources.getSystem()),
@@ -156,7 +149,6 @@ constructor(@ApplicationContext private val context: Context) {
 
         return AutoInstallsLayout(
             context,
-            widgetHolder,
             openHelper,
             res,
             { parser },
@@ -168,14 +160,13 @@ constructor(@ApplicationContext private val context: Context) {
     class XmlLayoutParserFactory(ctx: Context, private val xml: String) : LayoutParserFactory(ctx) {
 
         override fun createExternalLayoutParser(
-            widgetHolder: LauncherWidgetHolder,
             openHelper: DatabaseHelper,
         ): AutoInstallsLayout? {
             try {
-                return getAutoInstallsLayoutFromIS(widgetHolder, openHelper, xml)
+                return getAutoInstallsLayoutFromIS(openHelper, xml)
             } catch (e: Exception) {
                 Log.e(TAG, "Error getting layout from provided xml", e)
-                return super.createExternalLayoutParser(widgetHolder, openHelper)
+                return super.createExternalLayoutParser(openHelper)
             }
         }
     }

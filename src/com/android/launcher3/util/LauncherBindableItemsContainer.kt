@@ -28,7 +28,6 @@ import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.util.LauncherBindableItemsContainer.ItemOperator
 import com.android.launcher3.views.ActivityContext
-import com.android.launcher3.widget.PendingAppWidgetHostView
 import java.util.function.Predicate
 
 /** Interface representing a container which can bind Launcher items with some utility methods */
@@ -56,10 +55,6 @@ fun interface LauncherBindableItemsContainer {
                 }
                 v is AppPairIcon && info is AppPairInfo ->
                     v.maybeRedrawForWorkspaceUpdate(updates::contains)
-                v is PendingAppWidgetHostView && updates.contains(info) -> {
-                    v.applyState()
-                    v.postProviderAvailabilityCheck()
-                }
             }
 
             // Iterate all items
