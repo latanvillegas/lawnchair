@@ -334,6 +334,50 @@ class AmoledDrawerTransitionContract(unittest.TestCase):
         self.assertNotIn("LauncherRootView.workspaceBackgroundProgressForState(state)", launcher)
 
 
+class IndependentAmoledSettingsContract(unittest.TestCase):
+    def test_dark_theme_keeps_persisted_key_and_explicit_amoled_label(self):
+        theme = read("ui/preferences/components/ThemePreference.kt")
+        self.assertIn('const val DARK = "dark"', theme)
+        self.assertIn("ListPreferenceEntry(ThemeChoice.DARK) { stringResource(id = R.string.workspace_background_amoled) }", theme)
+        self.assertIn("ThemePreference()", read("ui/preferences/destinations/GeneralPreferences.kt"))
+        for locale in ("values", "values-es"):
+            strings = ET.parse(ROOT / f"lawnchair/res/{locale}/strings.xml")
+            self.assertIn("#000000", strings.find(".//string[@name='workspace_background_amoled']").text)
+
+    def test_independent_color_presets_and_search(self):
+        models = read("ui/preferences/components/colorpreference/ColorPreferenceModelList.kt")
+        for pref in ("workspaceBackgroundColor", "appDrawerBackgroundColor"):
+            model = models.split(f"prefObject = prefs.{pref},", 1)[1].split("registerModel(", 1)[0]
+            self.assertIn("ColorOption.CustomColor(Color.BLACK)", model)
+            self.assertIn("R.string.workspace_background_amoled", model)
+            self.assertEqual(2, model.count("{ Color.BLACK }"))
+        for screen, pref in (("HomeScreenPreferences", "workspaceBackgroundColor"),
+                             ("AppDrawerPreferences", "appDrawerBackgroundColor")):
+            source = read(f"ui/preferences/destinations/{screen}.kt")
+            self.assertIn(f"ColorPreference(preference = prefs2.{pref})", source)
+            self.assertIn("onChange(ColorOption.CustomColor(Color.BLACK))", source)
+        index = read("ui/preferences/destinations/SettingsSearchIndex.kt")
+        self.assertEqual(3, index.count("R.string.workspace_background_amoled"))
+
+    def test_opaque_black_preserves_other_colors_and_uses_effective_drawer_opacity(self):
+        option = read("theme/color/ColorOption.kt")
+        self.assertIn("this is CustomColor && color == Color.BLACK", option)
+        workspace = read("theme/color/WorkspaceBackground.kt")
+        self.assertIn("if (option.isAmoledBlack) return option.color", workspace)
+        self.assertIn("WorkspaceBackgroundMath.withOpacity", workspace)
+        utils = read("util/LawnchairUtils.kt")
+        self.assertIn("option.isAmoledBlack || (isDark && (option == ColorOption.SystemAccent || option == ColorOption.Default))", utils)
+        self.assertIn("if (isOpaqueAmoledDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()", utils)
+        self.assertIn("val opacity = getAllAppsEffectiveOpacity(context)", utils)
+        self.assertIn("textView.setTextColor(Color.WHITE)", utils)
+        scrim = read("views/LawnchairScrimView.kt")
+        self.assertIn("drawerOpacity = getAllAppsEffectiveOpacity(context)", scrim)
+        self.assertIn("drawerOpacity > 0f", scrim)
+        container = (ROOT / "src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java").read_text()
+        self.assertIn("LawnchairUtilsKt.getAllAppsEffectiveOpacity(mActivityContext)", container)
+        self.assertIn("mHeaderProtectionColor = opaqueAmoled ? Color.BLACK", container)
+
+
 class LauncherPerformanceContract(unittest.TestCase):
     def test_startup_does_not_block_on_manual_database_checkpoint(self):
         launcher = read("LawnchairLauncher.kt")

@@ -11,6 +11,7 @@ object WorkspaceBackground {
         val prefs = PreferenceManager2.getInstance(context)
         val option = prefs.workspaceBackgroundColor.firstCached(prefs)
         if (option !is ColorOption.CustomColor) return 0
+        if (option.isAmoledBlack) return option.color
         return WorkspaceBackgroundMath.withOpacity(option.color, prefs.workspaceBackgroundOpacity.firstCached(prefs))
     }
 }

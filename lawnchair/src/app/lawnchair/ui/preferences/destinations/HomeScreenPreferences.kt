@@ -17,6 +17,7 @@
 package app.lawnchair.ui.preferences.destinations
 
 import android.content.Context
+import android.graphics.Color
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.widget.Toast
@@ -165,16 +166,23 @@ fun HomeScreenPreferences(
             heading = stringResource(R.string.workspace_background_title),
             description = stringResource(R.string.workspace_background_description),
         ) {
-            val background by prefs2.workspaceBackgroundColor.getAdapter()
+            val backgroundAdapter = prefs2.workspaceBackgroundColor.getAdapter()
+            val background = backgroundAdapter.state.value
             ColorPreference(preference = prefs2.workspaceBackgroundColor)
-            SliderPreference(
-                label = stringResource(R.string.workspace_background_opacity),
-                adapter = prefs2.workspaceBackgroundOpacity.getAdapter(),
-                valueRange = 0f..1f,
-                step = 0.01f,
-                showAsPercentage = true,
-                enabled = background is ColorOption.CustomColor,
-            )
+            if (!background.isAmoledBlack) {
+                ClickablePreference(
+                    label = stringResource(R.string.workspace_background_amoled),
+                    onClick = { backgroundAdapter.onChange(ColorOption.CustomColor(Color.BLACK)) },
+                )
+                SliderPreference(
+                    label = stringResource(R.string.workspace_background_opacity),
+                    adapter = prefs2.workspaceBackgroundOpacity.getAdapter(),
+                    valueRange = 0f..1f,
+                    step = 0.01f,
+                    showAsPercentage = true,
+                    enabled = background is ColorOption.CustomColor,
+                )
+            }
             ClickablePreference(
                 label = stringResource(R.string.workspace_background_reset),
                 onClick = prefs2::resetWorkspaceBackground,

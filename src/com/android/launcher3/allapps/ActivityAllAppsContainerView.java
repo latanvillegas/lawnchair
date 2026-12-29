@@ -239,10 +239,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         pref2 = PreferenceManager2.getInstance(mActivityContext);
         pref = PreferenceManager.getInstance(mActivityContext);
         
-        mScrimColor = ColorTokens.AllAppsScrimColor.resolveColor(context);
+        boolean opaqueAmoled = LawnchairUtilsKt.isOpaqueAmoledDrawer(context);
+        mScrimColor = opaqueAmoled ? Color.BLACK : ColorTokens.AllAppsScrimColor.resolveColor(context);
         mHeaderThreshold = getResources().getDimensionPixelSize(
                 R.dimen.dynamic_grid_cell_border_spacing);
-        mHeaderProtectionColor = ColorTokens.AllAppsHeaderProtectionColor.resolveColor(context);
+        mHeaderProtectionColor = opaqueAmoled ? Color.BLACK
+                : ColorTokens.AllAppsHeaderProtectionColor.resolveColor(context);
 
         mWorkManager = new WorkProfileManager(
                 mActivityContext.getSystemService(UserManager.class),
@@ -969,7 +971,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             var showHeaderBackground = PreferenceCacheExtensionsKt.firstCached(
                 pref2.getAppDrawerSearchBarBackground(), pref2);
             if (showHeaderBackground) {
-                opacity = pref.getDrawerOpacity().get();
+                opacity = LawnchairUtilsKt.getAllAppsEffectiveOpacity(mActivityContext);
             }
             opacity = MathUtils.clamp(opacity, 0f, 1f);
             return ColorUtils.setAlphaComponent(

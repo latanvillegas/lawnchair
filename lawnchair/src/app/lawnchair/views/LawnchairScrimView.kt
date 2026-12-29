@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.util.AttributeSet
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.util.getAllAppsEffectiveOpacity
 import com.android.launcher3.util.SystemUiController
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.ScrimView
@@ -15,7 +16,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
     init {
         val pm = PreferenceManager.getInstance(context)
         pm.drawerOpacity.subscribeValues(this) {
-            drawerOpacity = it
+            drawerOpacity = getAllAppsEffectiveOpacity(context)
         }
     }
 
@@ -23,6 +24,7 @@ class LawnchairScrimView(context: Context, attrs: AttributeSet?) : ScrimView(con
         val threshold = STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD
         val forceChange = visibility == VISIBLE &&
             alpha > threshold &&
+            drawerOpacity > 0f &&
             Color.alpha(mBackgroundColor) / (255f * drawerOpacity) > threshold
         with(systemUiController) {
             if (forceChange) {

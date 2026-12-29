@@ -74,7 +74,14 @@ class ColorPreferenceModelList @Inject constructor(
             ColorPreferenceModel(
                 prefObject = prefs.appDrawerBackgroundColor,
                 labelRes = R.string.app_drawer_bg_color_label,
-                dynamicEntries = dynamicColorsWithDefault.map { entry ->
+                dynamicEntries = listOf(
+                    ColorPreferenceEntry<ColorOption>(
+                        ColorOption.CustomColor(Color.BLACK),
+                        { stringResource(R.string.workspace_background_amoled) },
+                        { Color.BLACK },
+                        { Color.BLACK },
+                    ),
+                ) + dynamicColorsWithDefault.map { entry ->
                     if (entry.value == ColorOption.SystemAccent) {
                         ColorPreferenceEntry(entry.value, entry.label, entry.lightColor) { ctx ->
                             ColorTokens.SurfaceDark.resolveColor(ctx)

@@ -31,6 +31,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
@@ -161,8 +162,10 @@ fun supportsRoundedCornersOnWindows(context: Context): Boolean {
 fun overrideAllAppsTextColor(textView: TextView) {
     val context = textView.context
     val luminance = getAllAppsBaseColor(context, ColorTokens.AllAppsScrimColor.resolveColor(context)).luminance
-    val opacity = PreferenceManager.getInstance(context).drawerOpacity.get()
-    if (luminance > 0.5f || opacity <= 0.3f) {
+    val opacity = getAllAppsEffectiveOpacity(context)
+    if (luminance == 0f && opacity == 1f) {
+        textView.setTextColor(Color.WHITE)
+    } else if (luminance > 0.5f || opacity <= 0.3f) {
         textView.setTextColor(Themes.getAttrColor(Themes.getDrawerContrastContext(context), R.attr.allAppsAlternateTextColor))
     }
 }
@@ -270,11 +273,24 @@ fun resolveAllAppsBaseColor(context: Context, option: ColorOption, defaultColor:
     return ColorUtils.setAlphaComponent(if (color != 0) color else defaultColor, 255)
 }
 
+/** Fixed AMOLED is independent of the global theme; managed dark surfaces are also AMOLED. */
+fun isOpaqueAmoledDrawer(option: ColorOption, isDark: Boolean): Boolean =
+    option.isAmoledBlack || (isDark && (option == ColorOption.SystemAccent || option == ColorOption.Default))
+
+fun isOpaqueAmoledDrawer(context: Context): Boolean =
+    isOpaqueAmoledDrawer(
+        PreferenceManager2.getInstance(context).appDrawerBackgroundColor.firstCached(),
+        Utilities.isDarkTheme(context),
+    )
+
+/** Keep the saved opacity for non-AMOLED backgrounds; black itself must be fully opaque. */
+fun getAllAppsEffectiveOpacity(context: Context): Float =
+    if (isOpaqueAmoledDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()
+
 /** Apply Lawnchair custom allapps opacity and colour to the provided colour */
 fun getAllAppsBackgroundColor(context: Context, defaultColor: Int): Int {
-    val prefs = PreferenceManager.getInstance(context)
-    val userOpacity = prefs.drawerOpacity.get()
-    return ColorUtils.setAlphaComponent(getAllAppsBaseColor(context, defaultColor), (userOpacity * 255).roundToInt())
+    val opacity = getAllAppsEffectiveOpacity(context)
+    return ColorUtils.setAlphaComponent(getAllAppsBaseColor(context, defaultColor), (opacity * 255).roundToInt())
 }
 
 fun Context.checkPackagePermission(packageName: String, permissionName: String): Boolean {

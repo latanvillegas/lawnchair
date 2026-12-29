@@ -17,7 +17,7 @@ object ThemeChoice {
 
 val themeEntries = sequenceOf(
     ListPreferenceEntry(ThemeChoice.LIGHT) { stringResource(id = R.string.theme_light) },
-    ListPreferenceEntry(ThemeChoice.DARK) { stringResource(id = R.string.theme_dark) },
+    ListPreferenceEntry(ThemeChoice.DARK) { stringResource(id = R.string.workspace_background_amoled) },
     ListPreferenceEntry(ThemeChoice.SYSTEM) {
         stringResource(id = if (Utilities.ATLEAST_P) R.string.theme_system_default else R.string.theme_follow_wallpaper)
     },
