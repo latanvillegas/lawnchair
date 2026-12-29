@@ -2,7 +2,7 @@ name: Devlatan Preview APK
 
 # Trigger once when this workflow is introduced/updated on this exact branch.
 # A normal source push does not implicitly start another Preview.
-# Preview checkpoint: authorized original theme modes and pure adaptive surfaces (f17233c6), Android 13+.
+# Preview checkpoint: authorized seamless drawer/home pure theme transition (2f433fcb), Android 13+.
 on:
   push:
     branches: [devlatan]
