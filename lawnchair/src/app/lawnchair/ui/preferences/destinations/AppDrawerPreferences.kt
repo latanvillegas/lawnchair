@@ -16,7 +16,6 @@
 
 package app.lawnchair.ui.preferences.destinations
 
-import android.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,13 +39,11 @@ import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
-import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.IconAppearancePreferences
 import app.lawnchair.ui.preferences.components.AppDrawerHapticFeedbackPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
-import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceWithPreview
@@ -56,10 +53,9 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.util.IconSizeFactor
-import app.lawnchair.util.isOpaqueAmoledDrawer
+import app.lawnchair.util.isThemeManagedDrawer
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
-import com.android.launcher3.Utilities
 
 object AppDrawerRoutes {
     const val HIDDEN_APPS = "hiddenApps"
@@ -100,13 +96,7 @@ fun AppDrawerPreferences(
             val drawerBackgroundAdapter = prefs2.appDrawerBackgroundColor.getAdapter()
             val drawerBackground = drawerBackgroundAdapter.state.value
             ColorPreference(preference = prefs2.appDrawerBackgroundColor)
-            if (!drawerBackground.isAmoledBlack) {
-                ClickablePreference(
-                    label = stringResource(R.string.workspace_background_amoled),
-                    onClick = { drawerBackgroundAdapter.onChange(ColorOption.CustomColor(Color.BLACK)) },
-                )
-            }
-            if (!isOpaqueAmoledDrawer(drawerBackground, Utilities.isDarkTheme(context))) {
+            if (!isThemeManagedDrawer(drawerBackground)) {
                 SliderPreference(
                     label = stringResource(id = R.string.background_opacity),
                     adapter = prefs.drawerOpacity.getAdapter(),

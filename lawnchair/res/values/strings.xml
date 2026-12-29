@@ -1135,7 +1135,7 @@
     <string name="workspace_background_description">Choose a color without changing the Android wallpaper.</string>
     <string name="workspace_background_color">Home background color</string>
     <string name="workspace_background_original">Original wallpaper</string>
-    <string name="workspace_background_amoled">AMOLED black (#000000)</string>
+    <string name="workspace_background_amoled">Follow theme (pure white/black)</string>
     <string name="workspace_background_opacity">Home background opacity</string>
     <string name="workspace_background_reset">Reset home background</string>
     <string name="privacy_network_title">Privacy and network</string>

@@ -326,7 +326,7 @@ class AmoledDrawerTransitionContract(unittest.TestCase):
         launcher = read("LawnchairLauncher.kt")
         self.assertIn("WorkspaceBackgroundMath.transitionProgressForState(mWorkspaceBackgroundColor,", root)
         self.assertIn("state == LauncherState.ALL_APPS", root)
-        self.assertIn("allAppsState && color == 0xff000000", policy)
+        self.assertIn("allAppsState && (color == 0xff000000 || color == 0xffffffff)", policy)
         # Both animated and direct/gesture-completion paths must use the same policy.
         self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", animation)
         self.assertIn("root.getWorkspaceBackgroundProgressForState(state)", launcher)
@@ -335,47 +335,62 @@ class AmoledDrawerTransitionContract(unittest.TestCase):
 
 
 class IndependentAmoledSettingsContract(unittest.TestCase):
-    def test_dark_theme_keeps_persisted_key_and_explicit_amoled_label(self):
+    def test_standard_theme_keys_and_pure_surfaces_in_both_modes(self):
         theme = read("ui/preferences/components/ThemePreference.kt")
-        self.assertIn('const val DARK = "dark"', theme)
-        self.assertIn("ListPreferenceEntry(ThemeChoice.DARK) { stringResource(id = R.string.workspace_background_amoled) }", theme)
-        self.assertIn("ThemePreference()", read("ui/preferences/destinations/GeneralPreferences.kt"))
-        for locale in ("values", "values-es"):
-            strings = ET.parse(ROOT / f"lawnchair/res/{locale}/strings.xml")
-            self.assertIn("#000000", strings.find(".//string[@name='workspace_background_amoled']").text)
+        for choice, key in (("LIGHT", "light"), ("DARK", "dark"), ("SYSTEM", "system")):
+            self.assertIn(f'const val {choice} = "{key}"', theme)
+            self.assertIn(f"ListPreferenceEntry(ThemeChoice.{choice})", theme)
+        self.assertIn("R.string.theme_dark", theme)
+        self.assertIn("R.string.theme_system_default", theme)
+        self.assertNotIn("R.string.workspace_background_amoled", theme)
+        self.assertEqual(3, theme.count("ListPreferenceEntry(ThemeChoice."))
+        compose = read("theme/ComposeColorScheme.kt")
+        self.assertIn("if (isDark) Color.Black else Color.White", compose)
+        self.assertEqual(2, compose.count(").withAmoledSurfaces(isDark)"))
+        self.assertIn("surfaceTint = Color.Transparent", compose)
+        tokens = read("theme/color/tokens/ColorTokens.kt")
+        self.assertIn("private val PureWhite = StaticColorToken(0xffffffff)", tokens)
+        self.assertIn("private val AmoledBlack = StaticColorToken(0xff000000)", tokens)
+        self.assertIn("val SurfaceLight = PureWhite", tokens)
+        styles = ET.parse(ROOT / "lawnchair/res/values/styles.xml")
+        for name, color in (("AppTheme", "white"), ("AppTheme.Dark", "black")):
+            style = styles.find(f".//style[@name='{name}']")
+            for attr in ("android:colorBackground", "android:colorBackgroundFloating"):
+                self.assertEqual(f"@android:color/{color}", style.find(f"item[@name='{attr}']").text)
 
-    def test_independent_color_presets_and_search(self):
-        models = read("ui/preferences/components/colorpreference/ColorPreferenceModelList.kt")
-        for pref in ("workspaceBackgroundColor", "appDrawerBackgroundColor"):
-            model = models.split(f"prefObject = prefs.{pref},", 1)[1].split("registerModel(", 1)[0]
-            self.assertIn("ColorOption.CustomColor(Color.BLACK)", model)
-            self.assertIn("R.string.workspace_background_amoled", model)
-            self.assertEqual(2, model.count("{ Color.BLACK }"))
-        for screen, pref in (("HomeScreenPreferences", "workspaceBackgroundColor"),
-                             ("AppDrawerPreferences", "appDrawerBackgroundColor")):
-            source = read(f"ui/preferences/destinations/{screen}.kt")
-            self.assertIn(f"ColorPreference(preference = prefs2.{pref})", source)
-            self.assertIn("onChange(ColorOption.CustomColor(Color.BLACK))", source)
-        index = read("ui/preferences/destinations/SettingsSearchIndex.kt")
-        self.assertEqual(3, index.count("R.string.workspace_background_amoled"))
+    def test_workspace_default_follows_theme_and_original_wallpaper_remains(self):
+        prefs = read("preferences2/PreferenceManager2.kt")
+        workspace = prefs.split("val workspaceBackgroundColor = preference(", 1)[1].split("val workspaceTextColor", 1)[0]
+        self.assertIn("defaultValue = ColorOption.SystemAccent as ColorOption", workspace)
+        self.assertIn("if (it.isPureThemeEndpoint) ColorOption.SystemAccent else it", workspace)
+        self.assertIn("else -> ColorOption.Default", workspace)
+        self.assertIn("values.remove(workspaceBackgroundColor.key)", workspace)
+        model = read("ui/preferences/components/colorpreference/ColorPreferenceModelList.kt")
+        self.assertIn("ColorOption.Default,\n                        { stringResource(R.string.workspace_background_original) }", model)
+        self.assertIn("ColorOption.SystemAccent,\n                        { stringResource(R.string.workspace_background_amoled) }", model)
+        source = read("theme/color/WorkspaceBackground.kt")
+        self.assertIn("WorkspaceBackgroundMath.pureThemeColor(Utilities.isDarkTheme(context))", source)
+        self.assertIn("if (option !is ColorOption.CustomColor) return 0", source)
+        self.assertIn("WorkspaceBackgroundMath.withOpacity", source)
 
-    def test_opaque_black_preserves_other_colors_and_uses_effective_drawer_opacity(self):
-        option = read("theme/color/ColorOption.kt")
-        self.assertIn("this is CustomColor && color == Color.BLACK", option)
-        workspace = read("theme/color/WorkspaceBackground.kt")
-        self.assertIn("if (option.isAmoledBlack) return option.color", workspace)
-        self.assertIn("WorkspaceBackgroundMath.withOpacity", workspace)
+    def test_drawer_managed_colors_follow_theme_without_an_extra_preset(self):
+        prefs = read("preferences2/PreferenceManager2.kt")
+        drawer = prefs.split("val appDrawerBackgroundColor = preference(", 1)[1].split("val appDrawerSearchBarBackground", 1)[0]
+        self.assertIn("if (it.isPureThemeEndpoint) ColorOption.Default else it", drawer)
         utils = read("util/LawnchairUtils.kt")
-        self.assertIn("option.isAmoledBlack || (isDark && (option == ColorOption.SystemAccent || option == ColorOption.Default))", utils)
-        self.assertIn("if (isOpaqueAmoledDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()", utils)
-        self.assertIn("val opacity = getAllAppsEffectiveOpacity(context)", utils)
-        self.assertIn("textView.setTextColor(Color.WHITE)", utils)
+        self.assertIn("option == ColorOption.SystemAccent || option == ColorOption.Default", utils)
+        self.assertIn("return WorkspaceBackgroundMath.pureThemeColor(isDark)", utils)
+        self.assertIn("if (isThemeManagedDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()", utils)
+        self.assertIn("if (Utilities.isDarkTheme(context)) Color.WHITE else Color.BLACK", utils)
+        for screen in ("HomeScreenPreferences", "AppDrawerPreferences"):
+            source = read(f"ui/preferences/destinations/{screen}.kt")
+            self.assertNotIn("onChange(ColorOption.CustomColor(Color.BLACK))", source)
         scrim = read("views/LawnchairScrimView.kt")
         self.assertIn("drawerOpacity = getAllAppsEffectiveOpacity(context)", scrim)
         self.assertIn("drawerOpacity > 0f", scrim)
         container = (ROOT / "src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java").read_text()
         self.assertIn("LawnchairUtilsKt.getAllAppsEffectiveOpacity(mActivityContext)", container)
-        self.assertIn("mHeaderProtectionColor = opaqueAmoled ? Color.BLACK", container)
+        self.assertIn("mHeaderProtectionColor = managedTheme ? pureThemeColor", container)
 
 
 class LauncherPerformanceContract(unittest.TestCase):

@@ -245,7 +245,9 @@ class PreferenceManager2 @Inject constructor(
 
     val appDrawerBackgroundColor = preference(
         key = stringPreferencesKey(name = "app_drawer_bg_color"),
-        parse = ColorOption::fromString,
+        parse = { value ->
+            ColorOption.fromString(value).let { if (it.isPureThemeEndpoint) ColorOption.Default else it }
+        },
         save = ColorOption::toString,
         onSet = { withFreshCache { reloadHelper.recreate() } },
         defaultValue = ColorOption.fromString(context.getString(R.string.config_default_app_drawer_bg_color)),
@@ -479,12 +481,15 @@ class PreferenceManager2 @Inject constructor(
 
     val workspaceBackgroundColor = preference(
         key = stringPreferencesKey(name = "workspace_background_color"),
-        defaultValue = ColorOption.Default as ColorOption,
+        defaultValue = ColorOption.SystemAccent as ColorOption,
         parse = { value ->
-            // Only fixed colors are valid here; dynamic accent/wallpaper palettes are not a
-            // replacement for the original wallpaper.
-            if (value.matches(Regex("custom[|]#[0-9a-fA-F]{8}"))) ColorOption.fromString(value)
-            else ColorOption.Default
+            // Here SystemAccent means the selected theme surface, not a wallpaper swatch.
+            when {
+                value == ColorOption.SystemAccent.toString() -> ColorOption.SystemAccent
+                value.matches(Regex("custom[|]#[0-9a-fA-F]{8}")) ->
+                    ColorOption.fromString(value).let { if (it.isPureThemeEndpoint) ColorOption.SystemAccent else it }
+                else -> ColorOption.Default
+            }
         },
         save = ColorOption::toString,
         onSet = { withFreshCache { reloadHelper.recreate() } },

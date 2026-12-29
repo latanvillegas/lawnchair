@@ -239,11 +239,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         pref2 = PreferenceManager2.getInstance(mActivityContext);
         pref = PreferenceManager.getInstance(mActivityContext);
         
-        boolean opaqueAmoled = LawnchairUtilsKt.isOpaqueAmoledDrawer(context);
-        mScrimColor = opaqueAmoled ? Color.BLACK : ColorTokens.AllAppsScrimColor.resolveColor(context);
+        boolean managedTheme = LawnchairUtilsKt.isThemeManagedDrawer(context);
+        int pureThemeColor = Utilities.isDarkTheme(context) ? Color.BLACK : Color.WHITE;
+        mScrimColor = managedTheme ? pureThemeColor : ColorTokens.AllAppsScrimColor.resolveColor(context);
         mHeaderThreshold = getResources().getDimensionPixelSize(
                 R.dimen.dynamic_grid_cell_border_spacing);
-        mHeaderProtectionColor = opaqueAmoled ? Color.BLACK
+        mHeaderProtectionColor = managedTheme ? pureThemeColor
                 : ColorTokens.AllAppsHeaderProtectionColor.resolveColor(context);
 
         mWorkManager = new WorkProfileManager(

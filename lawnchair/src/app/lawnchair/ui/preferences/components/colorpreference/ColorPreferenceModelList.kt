@@ -5,7 +5,6 @@ import android.graphics.Color
 import androidx.compose.ui.res.stringResource
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.theme.color.ColorOption
-import app.lawnchair.theme.color.tokens.ColorTokens
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
@@ -34,9 +33,9 @@ class ColorPreferenceModelList @Inject constructor(
                         { Color.TRANSPARENT },
                     ),
                     ColorPreferenceEntry<ColorOption>(
-                        ColorOption.CustomColor(Color.BLACK),
+                        ColorOption.SystemAccent,
                         { stringResource(R.string.workspace_background_amoled) },
-                        { Color.BLACK },
+                        { Color.WHITE },
                         { Color.BLACK },
                     ),
                 ),
@@ -74,18 +73,9 @@ class ColorPreferenceModelList @Inject constructor(
             ColorPreferenceModel(
                 prefObject = prefs.appDrawerBackgroundColor,
                 labelRes = R.string.app_drawer_bg_color_label,
-                dynamicEntries = listOf(
-                    ColorPreferenceEntry<ColorOption>(
-                        ColorOption.CustomColor(Color.BLACK),
-                        { stringResource(R.string.workspace_background_amoled) },
-                        { Color.BLACK },
-                        { Color.BLACK },
-                    ),
-                ) + dynamicColorsWithDefault.map { entry ->
-                    if (entry.value == ColorOption.SystemAccent) {
-                        ColorPreferenceEntry(entry.value, entry.label, entry.lightColor) { ctx ->
-                            ColorTokens.SurfaceDark.resolveColor(ctx)
-                        }
+                dynamicEntries = dynamicColorsWithDefault.map { entry ->
+                    if (entry.value == ColorOption.SystemAccent || entry.value == ColorOption.Default) {
+                        ColorPreferenceEntry(entry.value, entry.label, { Color.WHITE }, { Color.BLACK })
                     } else {
                         entry
                     }

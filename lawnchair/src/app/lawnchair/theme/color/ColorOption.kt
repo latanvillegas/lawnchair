@@ -10,8 +10,8 @@ import com.android.launcher3.Utilities
 
 sealed class ColorOption {
 
-    /** Exact opaque black is the dedicated AMOLED background preset. */
-    val isAmoledBlack: Boolean get() = this is CustomColor && color == Color.BLACK
+    /** Legacy pure black/white background selections can follow the existing theme. */
+    val isPureThemeEndpoint: Boolean get() = this is CustomColor && (color == Color.BLACK || color == Color.WHITE)
 
     abstract val isSupported: Boolean
     abstract val colorPreferenceEntry: ColorPreferenceEntry<ColorOption>

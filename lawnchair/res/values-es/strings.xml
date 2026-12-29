@@ -39,7 +39,7 @@
     <string name="workspace_background_description">Elige un color sin cambiar el fondo de pantalla de Android.</string>
     <string name="workspace_background_color">Color de fondo de inicio</string>
     <string name="workspace_background_original">Fondo de pantalla original</string>
-    <string name="workspace_background_amoled">Negro AMOLED (#000000)</string>
+    <string name="workspace_background_amoled">Seguir tema (blanco/negro puros)</string>
     <string name="workspace_background_opacity">Opacidad del fondo de inicio</string>
     <string name="workspace_background_reset">Restablecer fondo de inicio</string>
     <string name="privacy_network_title">Privacidad y red</string>

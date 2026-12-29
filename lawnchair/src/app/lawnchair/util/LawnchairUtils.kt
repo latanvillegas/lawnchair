@@ -53,6 +53,7 @@ import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.theme.color.ColorOption
+import app.lawnchair.theme.color.WorkspaceBackgroundMath
 import app.lawnchair.theme.color.tokens.ColorTokens
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BuildConfig
@@ -163,8 +164,8 @@ fun overrideAllAppsTextColor(textView: TextView) {
     val context = textView.context
     val luminance = getAllAppsBaseColor(context, ColorTokens.AllAppsScrimColor.resolveColor(context)).luminance
     val opacity = getAllAppsEffectiveOpacity(context)
-    if (luminance == 0f && opacity == 1f) {
-        textView.setTextColor(Color.WHITE)
+    if (isThemeManagedDrawer(context)) {
+        textView.setTextColor(if (Utilities.isDarkTheme(context)) Color.WHITE else Color.BLACK)
     } else if (luminance > 0.5f || opacity <= 0.3f) {
         textView.setTextColor(Themes.getAttrColor(Themes.getDrawerContrastContext(context), R.attr.allAppsAlternateTextColor))
     }
@@ -266,26 +267,23 @@ private fun getAllAppsBaseColor(context: Context, defaultColor: Int): Int {
 fun resolveAllAppsBaseColor(context: Context, option: ColorOption, defaultColor: Int, isDark: Boolean): Int {
     // The drawer's System/managed background is a surface, not an accent. Other
     // consumers of SystemAccent (Monet, labels, dots) must retain their actual colors.
-    if (isDark && (option == ColorOption.SystemAccent || option == ColorOption.Default)) {
-        return ColorTokens.SurfaceDark.resolveColor(context)
+    if (isThemeManagedDrawer(option)) {
+        return WorkspaceBackgroundMath.pureThemeColor(isDark)
     }
     val color = option.colorPreferenceEntry.lightColor(context)
     return ColorUtils.setAlphaComponent(if (color != 0) color else defaultColor, 255)
 }
 
-/** Fixed AMOLED is independent of the global theme; managed dark surfaces are also AMOLED. */
-fun isOpaqueAmoledDrawer(option: ColorOption, isDark: Boolean): Boolean =
-    option.isAmoledBlack || (isDark && (option == ColorOption.SystemAccent || option == ColorOption.Default))
+/** Existing managed drawer modes follow the selected theme, including system night mode. */
+fun isThemeManagedDrawer(option: ColorOption): Boolean =
+    option == ColorOption.SystemAccent || option == ColorOption.Default
 
-fun isOpaqueAmoledDrawer(context: Context): Boolean =
-    isOpaqueAmoledDrawer(
-        PreferenceManager2.getInstance(context).appDrawerBackgroundColor.firstCached(),
-        Utilities.isDarkTheme(context),
-    )
+fun isThemeManagedDrawer(context: Context): Boolean =
+    isThemeManagedDrawer(PreferenceManager2.getInstance(context).appDrawerBackgroundColor.firstCached())
 
-/** Keep the saved opacity for non-AMOLED backgrounds; black itself must be fully opaque. */
+/** Retain custom opacity, but managed white/black surfaces are always opaque. */
 fun getAllAppsEffectiveOpacity(context: Context): Float =
-    if (isOpaqueAmoledDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()
+    if (isThemeManagedDrawer(context)) 1f else PreferenceManager.getInstance(context).drawerOpacity.get()
 
 /** Apply Lawnchair custom allapps opacity and colour to the provided colour */
 fun getAllAppsBackgroundColor(context: Context, defaultColor: Int): Int {

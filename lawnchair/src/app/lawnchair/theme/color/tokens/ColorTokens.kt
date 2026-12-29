@@ -6,8 +6,9 @@ import androidx.compose.ui.platform.LocalContext
 
 @Suppress("MemberVisibilityCanBePrivate", "unused")
 object ColorTokens {
-    // Only dark background roles use AMOLED black; the underlying Monet swatches stay intact.
+    // Theme background roles use pure white/black; underlying Monet swatches stay intact.
     private val AmoledBlack = StaticColorToken(0xff000000)
+    private val PureWhite = StaticColorToken(0xffffffff)
     val Neutral1_0 = SwatchColorToken(Swatch.Neutral1, Shade.S0)
     val Neutral1_10 = SwatchColorToken(Swatch.Neutral1, Shade.S10)
     val Neutral1_50 = SwatchColorToken(Swatch.Neutral1, Shade.S50)
@@ -60,14 +61,14 @@ object ColorTokens {
 
     @JvmField val SearchResultSmallIcon = DayNightColorToken(Accent1_100, Accent2_800)
 
-    @JvmField val SurfaceContainerHighest = DayNightColorToken(Neutral1_500.setLStar(90.0), AmoledBlack)
+    @JvmField val SurfaceContainerHighest = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val SurfaceContainerLow = DayNightColorToken(Neutral1_500.setLStar(96.0), AmoledBlack)
+    @JvmField val SurfaceContainerLow = DayNightColorToken(PureWhite, AmoledBlack)
 
     val Scrim = Neutral1_0
     val Shadow = Neutral1_0
 
-    val SurfaceLight = Neutral1_500.setLStar(98.0)
+    val SurfaceLight = PureWhite
     val SurfaceDark = AmoledBlack
 
     @JvmField val Surface = DayNightColorToken(SurfaceLight, SurfaceDark)
@@ -75,17 +76,17 @@ object ColorTokens {
     val SurfaceVariantLight = Neutral2_100
     val SurfaceVariantDark = Neutral1_700
 
-    @JvmField val SurfaceDimColor = DayNightColorToken(Neutral2_600.setLStar(87.0), AmoledBlack)
+    @JvmField val SurfaceDimColor = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val SurfaceBrightColor = DayNightColorToken(Neutral2_600.setLStar(98.0), AmoledBlack)
+    @JvmField val SurfaceBrightColor = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val ColorAccent = DayNightColorToken(Accent1_600, Accent1_100)
 
-    @JvmField val ColorBackground = DayNightColorToken(Neutral1_50, AmoledBlack)
+    @JvmField val ColorBackground = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val ColorBackgroundFloating = DayNightColorToken(Neutral2_50, AmoledBlack)
+    @JvmField val ColorBackgroundFloating = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val ColorPrimary = DayNightColorToken(Neutral1_50, AmoledBlack)
+    @JvmField val ColorPrimary = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val TextColorPrimary = DayNightColorToken(Neutral1_900, Neutral1_50)
 
@@ -112,7 +113,7 @@ object ColorTokens {
 
     @JvmField val GroupHighlightBlur = GroupHighlight.setAlpha(0.54f)
 
-    @JvmField val OverviewScrimColor = DayNightColorToken(Neutral2_100.setLStar(87.0), AmoledBlack)
+    @JvmField val OverviewScrimColor = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val OverviewScrimOverBlurColor = DayNightColorToken(
         StaticColorToken(0x80FFFFFF),
@@ -139,7 +140,7 @@ object ColorTokens {
 
     @JvmField val DotColor = Accent3_200
 
-    @JvmField val FolderBackgroundColor = DayNightColorToken(Neutral1_50.setLStar(94.0), AmoledBlack)
+    @JvmField val FolderBackgroundColor = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val FolderIconBorderColor = StaticColorToken(0xFFF5F5F5) // Material Grey 100
 
@@ -147,17 +148,17 @@ object ColorTokens {
 
     @JvmField val FolderPreviewColor = DayNightColorToken(Accent2_200, Neutral1_900.setLStar(12.0))
 
-    @JvmField val PopupColorPrimary = DayNightColorToken(Accent2_50, AmoledBlack)
+    @JvmField val PopupColorPrimary = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val PopupColorSecondary = DayNightColorToken(Neutral2_100, AmoledBlack)
+    @JvmField val PopupColorSecondary = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val PopupColorTertiary = DayNightColorToken(Neutral2_300, Neutral2_700)
 
-    @JvmField val PopupShadeFirst = DayNightColorToken(PopupColorPrimary.setLStar(98.0), AmoledBlack)
+    @JvmField val PopupShadeFirst = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val PopupShadeSecond = DayNightColorToken(PopupColorPrimary.setLStar(95.0), AmoledBlack)
+    @JvmField val PopupShadeSecond = DayNightColorToken(PureWhite, AmoledBlack)
 
-    @JvmField val PopupShadeThird = DayNightColorToken(PopupColorPrimary.setLStar(90.0), AmoledBlack)
+    @JvmField val PopupShadeThird = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val PopupArrow = PopupShadeFirst
 
@@ -197,7 +198,7 @@ object ColorTokens {
     // Material 3 Expressive
     @JvmField val ExpressiveAllApps = DayNightColorToken(Accent1_100, Accent1_800).setAlpha(0.5f)
 
-    @JvmField val BottomSheetBackgroundColorBlurFallback = DayNightColorToken(Accent2_200, AmoledBlack)
+    @JvmField val BottomSheetBackgroundColorBlurFallback = DayNightColorToken(PureWhite, AmoledBlack)
 
     @JvmField val shade_panel_fg_color = DayNightColorToken(
         Accent1_100.setAlpha(0.32f),
