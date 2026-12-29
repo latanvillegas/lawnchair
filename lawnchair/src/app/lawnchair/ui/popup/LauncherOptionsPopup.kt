@@ -214,7 +214,8 @@ object LauncherOptionsPopup {
             val showSystemSettingsEntryOnPopUp = prefs2.showSystemSettingsEntryOnPopUp.get().first()
 
             val optionOrder = prefs2.launcherPopupOrder
-            val options = optionOrder.get().first().toLauncherOptions()
+            val currentOrder = optionOrder.get().first()
+            val options = currentOrder.toLauncherOptions()
 
             options.forEach { item ->
                 when (item.identifier) {
@@ -224,7 +225,12 @@ object LauncherOptionsPopup {
                 }
             }
 
-            optionOrder.set(options.toOptionOrderString())
+            // Setting the popup order triggers a grid reload, even though on a fresh
+            // install the defaults already match the legacy preferences.
+            val migratedOrder = options.toOptionOrderString()
+            if (migratedOrder != currentOrder) {
+                optionOrder.set(migratedOrder)
+            }
             prefs2.legacyPopupOptionsMigrated.set(true)
         }
     }

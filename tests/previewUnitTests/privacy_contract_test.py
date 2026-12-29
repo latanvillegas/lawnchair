@@ -407,6 +407,44 @@ class IndependentAmoledSettingsContract(unittest.TestCase):
         self.assertIn("mHeaderProtectionColor = managedTheme ? pureThemeColor", container)
 
 
+class FirstLaunchStabilityContract(unittest.TestCase):
+    def test_legacy_popup_migration_does_not_reload_unchanged_grid(self):
+        popup = read("ui/popup/LauncherOptionsPopup.kt")
+        migration = popup.split("suspend fun migrateLegacyPreferences(", 1)[1]
+        self.assertIn("val currentOrder = optionOrder.get().first()", migration)
+        self.assertIn("val migratedOrder = options.toOptionOrderString()", migration)
+        self.assertIn("if (migratedOrder != currentOrder)", migration)
+        self.assertLess(migration.index("if (migratedOrder != currentOrder)"),
+                        migration.index("optionOrder.set(migratedOrder)"))
+        self.assertLess(migration.index("optionOrder.set(migratedOrder)"),
+                        migration.index("legacyPopupOptionsMigrated.set(true)"))
+
+    def test_opaque_managed_surfaces_do_not_recreate_for_wallpaper_hints(self):
+        themes = (ROOT / "src/com/android/launcher3/util/Themes.java").read_text()
+        manager = (ROOT / "src/com/android/launcher3/util/WallpaperThemeManager.kt").read_text()
+        self.assertIn("boolean hasWallpaperIndependentSurfaces(", themes)
+        independent = themes.split("boolean hasWallpaperIndependentSurfaces(", 1)[1].split("}", 1)[0]
+        self.assertIn("context instanceof Launcher", independent)
+        self.assertIn("isPureThemeColor(WorkspaceBackground.resolveColor(context))", independent)
+        self.assertIn("isThemeManagedDrawer(context)", independent)
+        self.assertIn("if (WorkspaceBackgroundMath.isPureThemeColor(overlay)", themes)
+        self.assertIn("supportsDarkText = overlay == Color.WHITE;", themes)
+        self.assertIn("isMainColorDark = overlay == Color.BLACK;", themes)
+        self.assertIn("else if (Color.alpha(overlay) != 0)", themes)
+        self.assertIn("!Themes.hasWallpaperIndependentSurfaces(activity)", manager)
+        self.assertIn("wallpaperThemeRes != Themes.getWallpaperThemeRes(activity)", manager)
+
+    def test_theme_recreation_is_coalesced_and_callbacks_are_removed(self):
+        manager = (ROOT / "src/com/android/launcher3/util/WallpaperThemeManager.kt").read_text()
+        recreate = manager.split("fun recreateToUpdateTheme()", 1)[1].split("override fun onColorsChanged", 1)[0]
+        self.assertIn("if (recreateToUpdateTheme || activity.isFinishing || activity.isDestroyed) return", recreate)
+        self.assertLess(recreate.index("recreateToUpdateTheme = true"), recreate.index("activity.recreate()"))
+        self.assertIn("if (destroyedActivity !== activity) return", manager)
+        self.assertIn("activity.unregisterComponentCallbacks(this)", manager)
+        self.assertIn("activity.unregisterActivityLifecycleCallbacks(this)", manager)
+        self.assertIn("activity.application.unregisterActivityLifecycleCallbacks(this)", manager)
+
+
 class LauncherPerformanceContract(unittest.TestCase):
     def test_startup_does_not_block_on_manual_database_checkpoint(self):
         launcher = read("LawnchairLauncher.kt")

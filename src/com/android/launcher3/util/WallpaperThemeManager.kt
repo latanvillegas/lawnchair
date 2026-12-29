@@ -20,7 +20,6 @@ import android.app.Activity
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
 import android.os.Bundle
-import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_RECREATE_TO_UPDATE_THEME
 import com.android.launcher3.R
@@ -58,9 +57,16 @@ class WallpaperThemeManager(private val activity: Activity) :
     override fun onActivitySaveInstanceState(activity: Activity, bundle: Bundle) =
         bundle.putBoolean(RUNTIME_STATE_RECREATE_TO_UPDATE_THEME, recreateToUpdateTheme)
 
-    override fun onActivityDestroyed(unused: Activity) {
-        WallpaperManagerCompat.INSTANCE.get(activity).removeOnChangeListener(this);
+    override fun onActivityDestroyed(destroyedActivity: Activity) {
+        if (destroyedActivity !== activity) return
+        WallpaperManagerCompat.INSTANCE.get(activity).removeOnChangeListener(this)
         WallpaperColorHints.get(activity).unregisterOnColorsChangedListener(this)
+        activity.unregisterComponentCallbacks(this)
+        if (Utilities.ATLEAST_Q) {
+            activity.unregisterActivityLifecycleCallbacks(this)
+        } else {
+            activity.application.unregisterActivityLifecycleCallbacks(this)
+        }
     }
 
     override fun onConfigurationChanged(config: Configuration) = updateTheme()
@@ -70,16 +76,18 @@ class WallpaperThemeManager(private val activity: Activity) :
     override fun onColorHintsChanged(colorHints: Int) = updateTheme()
 
     fun updateTheme() {
-        // A fixed home color can mask a wallpaper contrast change. The transparent drawer
-        // still follows the real wallpaper, so recreate if either theme variant changed.
+        // Compare wallpaper contrast only when it can affect the drawer or activity.
+        // Opaque managed surfaces must not recreate on a late wallpaper color callback.
         if (themeRes != Themes.getActivityThemeRes(activity) ||
-            wallpaperThemeRes != Themes.getWallpaperThemeRes(activity)
+            (!Themes.hasWallpaperIndependentSurfaces(activity) &&
+                wallpaperThemeRes != Themes.getWallpaperThemeRes(activity))
         ) {
             recreateToUpdateTheme()
         }
     }
 
     fun recreateToUpdateTheme() {
+        if (recreateToUpdateTheme || activity.isFinishing || activity.isDestroyed) return
         recreateToUpdateTheme = true
         activity.recreate()
     }

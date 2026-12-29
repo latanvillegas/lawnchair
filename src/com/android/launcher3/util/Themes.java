@@ -44,6 +44,7 @@ import app.lawnchair.theme.color.ColorMode;
 import app.lawnchair.theme.color.WorkspaceBackground;
 import app.lawnchair.theme.color.WorkspaceBackgroundMath;
 import app.lawnchair.theme.color.tokens.ColorTokens;
+import app.lawnchair.util.LawnchairUtilsKt;
 import app.lawnchair.wallpaper.WallpaperColorsCompat;
 import app.lawnchair.wallpaper.WallpaperManagerCompat;
 import app.lawnchair.ui.theme.ColorKt;
@@ -79,6 +80,13 @@ public class Themes {
         return getActivityThemeRes(context, colors != null ? colors.getColorHints() : 0, false);
     }
 
+    /** Neither surface needs wallpaper contrast when both use opaque, managed colors. */
+    public static boolean hasWallpaperIndependentSurfaces(Context context) {
+        return context instanceof Launcher
+                && WorkspaceBackgroundMath.isPureThemeColor(WorkspaceBackground.resolveColor(context))
+                && LawnchairUtilsKt.isThemeManagedDrawer(context);
+    }
+
     public static Context getDrawerContrastContext(Context context) {
         // Preserve the original contextual theme (including blur overlays) when the home
         // preference is inactive or the user explicitly selected a text color mode.
@@ -110,7 +118,13 @@ public class Themes {
         boolean isMainColorDark = (wallpaperColorHints & HINT_SUPPORTS_DARK_THEME) != 0;
         if (useWorkspaceBackground && colorMode == ColorMode.AUTO) {
             int overlay = WorkspaceBackground.resolveColor(context);
-            if (Color.alpha(overlay) != 0) {
+            if (WorkspaceBackgroundMath.isPureThemeColor(overlay)
+                    && LawnchairUtilsKt.isThemeManagedDrawer(context)) {
+                // Before wallpaper colors are available (and after they change), keep the
+                // same theme variant for the opaque launcher canvas and managed drawer.
+                supportsDarkText = overlay == Color.WHITE;
+                isMainColorDark = overlay == Color.BLACK;
+            } else if (Color.alpha(overlay) != 0) {
                 WallpaperColorsCompat colors = WallpaperManagerCompat.INSTANCE.get(context)
                         .getWallpaperColors();
                 int wallpaper = colors != null ? colors.getPrimaryColor()
