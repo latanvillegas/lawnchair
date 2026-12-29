@@ -253,6 +253,25 @@ class FeaturePruningContract(unittest.TestCase):
         self.assertNotIn("ro.launcher.depth.widget", quickstep)
         self.assertNotIn("onWidgetsTransition(", quickstep)
 
+    def test_structural_removal_keeps_hotseat_layout_and_desktop_contracts(self):
+        self.assertIn("import androidx.annotation.StringRes", read("hotseat/HotseatMode.kt"))
+        builder = (ROOT / "src/com/android/launcher3/util/LauncherLayoutBuilder.kt").read_text()
+        self.assertNotIn("TAG_APPWIDGET", builder)
+        self.assertNotIn("fun putWidget(", builder)
+        for method in ("fun putApp(", "fun putShortcut(", "fun putFolder("):
+            self.assertIn(method, builder)
+        quickstep = ROOT / "quickstep/res"
+        ns = "{http://schemas.android.com/apk/res/android}"
+        ids = ET.parse(quickstep / "values/ids.xml")
+        self.assertIsNotNone(ids.find(".//item[@type='id'][@name='desktop_content']"))
+        layout = ET.parse(quickstep / "layout/task_desktop.xml")
+        content = layout.find(".//com.android.quickstep.views.DesktopTaskContentView")
+        self.assertIsNotNone(content)
+        self.assertEqual("@id/desktop_content", content.get(ns + "id"))
+        self.assertIsNotNone(content.find(f"View[@{ns}id='@+id/background']"))
+        for override in (ROOT / "lawnchair/res").glob("layout*/task_desktop.xml"):
+            self.fail(f"Obsolete desktop layout overrides canonical Quickstep layout: {override}")
+
     def test_prediction_engines_removed(self):
         self.assertFalse((SRC / "predictions").is_dir() and any((SRC / "predictions").iterdir()))
         base = ROOT / "quickstep/src/com/android/launcher3"

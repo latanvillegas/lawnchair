@@ -304,6 +304,21 @@ public class AutoInstallsLayout {
             }
         }
 
+        TagParser tagParser = tagParserMap.get(parser.getName());
+        if (tagParser == null) {
+            if (LOGD) {
+                Log.d(TAG, "Ignoring unknown element tag: " + parser.getName());
+            }
+            // Ignore the entire obsolete element, including any nested configuration.
+            final int ignoredDepth = parser.getDepth();
+            int type;
+            do {
+                type = parser.next();
+            } while (type != XmlPullParser.END_DOCUMENT
+                    && !(type == XmlPullParser.END_TAG && parser.getDepth() == ignoredDepth));
+            return 0;
+        }
+
         mValues.clear();
         parseContainerAndScreen(parser, mTemp);
         final int container = mTemp[0];
@@ -317,12 +332,6 @@ public class AutoInstallsLayout {
         mValues.put(Favorites.CELLY,
                 convertToDistanceFromEnd(getAttributeValue(parser, ATTR_Y), mRowCount));
 
-        TagParser tagParser = tagParserMap.get(parser.getName());
-        if (tagParser == null) {
-            if (LOGD)
-                Log.d(TAG, "Ignoring unknown element tag: " + parser.getName());
-            return 0;
-        }
         return tagParser.parseAndAdd(parser) >= 0 ? 1 : 0;
     }
 

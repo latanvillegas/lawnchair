@@ -23,14 +23,11 @@ import com.android.launcher3.AutoInstallsLayout.ATTR_PACKAGE_NAME
 import com.android.launcher3.AutoInstallsLayout.ATTR_RANK
 import com.android.launcher3.AutoInstallsLayout.ATTR_SCREEN
 import com.android.launcher3.AutoInstallsLayout.ATTR_SHORTCUT_ID
-import com.android.launcher3.AutoInstallsLayout.ATTR_SPAN_X
-import com.android.launcher3.AutoInstallsLayout.ATTR_SPAN_Y
 import com.android.launcher3.AutoInstallsLayout.ATTR_TITLE
 import com.android.launcher3.AutoInstallsLayout.ATTR_TITLE_TEXT
 import com.android.launcher3.AutoInstallsLayout.ATTR_USER_TYPE
 import com.android.launcher3.AutoInstallsLayout.ATTR_X
 import com.android.launcher3.AutoInstallsLayout.ATTR_Y
-import com.android.launcher3.AutoInstallsLayout.TAG_APPWIDGET
 import com.android.launcher3.AutoInstallsLayout.TAG_AUTO_INSTALL
 import com.android.launcher3.AutoInstallsLayout.TAG_FOLDER
 import com.android.launcher3.AutoInstallsLayout.TAG_SHORTCUT
@@ -103,25 +100,6 @@ class LauncherLayoutBuilder {
                 TAG_SHORTCUT,
                 userType,
                 mapOf(ATTR_PACKAGE_NAME to packageName, ATTR_SHORTCUT_ID to shortcutId)
-            )
-
-        @JvmOverloads
-        fun putWidget(
-            packageName: String,
-            className: String,
-            spanX: Int,
-            spanY: Int,
-            userType: String? = null
-        ) =
-            addItem(
-                TAG_APPWIDGET,
-                userType,
-                mapOf(
-                    ATTR_PACKAGE_NAME to packageName,
-                    ATTR_CLASS_NAME to className,
-                    ATTR_SPAN_X to spanX.toString(),
-                    ATTR_SPAN_Y to spanY.toString()
-                )
             )
 
         fun putFolder(titleResId: Int) = putFolder(ATTR_TITLE, titleResId.toString())

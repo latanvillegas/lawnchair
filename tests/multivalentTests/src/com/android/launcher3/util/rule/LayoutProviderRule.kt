@@ -41,9 +41,12 @@ class LayoutProviderRule(private val ctx: SandboxApplication) : ExternalResource
         TestUtil.grantWriteSecurePermission()
     }
 
-    fun setupDefaultLayoutProvider(builder: LauncherLayoutBuilder) {
+    fun setupDefaultLayoutProvider(builder: LauncherLayoutBuilder) =
+        setupDefaultLayoutProvider(builder.build())
+
+    fun setupDefaultLayoutProvider(xml: String) {
         val file = File.createTempFile("blobsession", "tmp")
-        FileWriter(file).use { builder.build(it) }
+        FileWriter(file).use { it.write(xml) }
 
         val blobManager = ctx.spyService(BlobStoreManager::class.java)
         doAnswer { ParcelFileDescriptor.open(file, MODE_READ_WRITE) }
