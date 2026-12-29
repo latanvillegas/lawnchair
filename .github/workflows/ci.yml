@@ -44,8 +44,7 @@ jobs:
           distribution: 'zulu'
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-encryption-key: Da25KUVSE5jbGds2zXmfXw==
+        # Do not persist Configuration Cache with a publicly known key.
       - name: Write sign info
         if: github.repository_owner == 'LawnchairLauncher'
         run: |
@@ -63,6 +62,7 @@ jobs:
         with:
           name: ${{ matrix.build-variant }}
           path: build/outputs/apk/**/*.apk
+          if-no-files-found: error
 
   check-style:
     runs-on: ubuntu-latest
@@ -133,12 +133,11 @@ jobs:
       publish_nightly: ${{ steps.publishing-status.outputs.publish_nightly }}
     steps:
       - name: Check
+        shell: bash
         run: |
-          results=$(tr -d '\n' <<< '${{ toJSON(needs.*.result) }}')
-          if ! grep -q -v -E '(failure|cancelled)' <<< "$results"; then
-            echo "One or more required jobs failed"
-            exit 1
-          fi
+          set -euo pipefail
+          test "${{ needs.build-debug-apk.result }}" = success
+          test "${{ needs.check-style.result }}" = success
           echo "All required jobs completed successfully."
       - id: publishing-status
         run: echo "publish_nightly=${{ env.PUBLISH_NIGHTLY }}" >> "$GITHUB_OUTPUT"

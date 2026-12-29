@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan' && github.event.head_commit.message != 'Recover authorized Preview 52415909697 with binary manifest verification'
+    if: github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -72,17 +72,35 @@ jobs:
       - name: Verify privacy source contracts
         run: python3 tests/previewUnitTests/privacy_contract_test.py
       - name: Run focused JVM tests and assemble one release variant
+        id: gradle-build
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          ./gradlew --no-daemon --no-configuration-cache --console=plain --stacktrace -PlawnchairPreview=true :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease | tee "$RUNNER_TEMP/preview-gradle.log"
+          # Configuration Cache remains disabled until custom tasks and plugins are validated.
+          # Profile this same authorized invocation locally; no build scan or extra build.
+          nproc
+          free -m
+          timer=()
+          if [[ -x /usr/bin/time ]]; then
+            timer=(/usr/bin/time -v)
+          fi
+          "${timer[@]}" ./gradlew --no-daemon --no-configuration-cache --profile --console=plain --stacktrace -PlawnchairPreview=true :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease | tee "$RUNNER_TEMP/preview-gradle.log"
+      - name: Report local Gradle profile and runner memory
+        if: ${{ !cancelled() && (steps.gradle-build.outcome == 'success' || steps.gradle-build.outcome == 'failure') }}
+        shell: bash
+        run: |
+          free -m
+          python3 tests/previewUnitTests/gradle_profile_summary.py
       - name: Verify JVM test results and select unsigned APK
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fx 'OK (11 tests)' "$RUNNER_TEMP/preview-gradle.log"
-          echo "JVM tests: 11 passed, 0 failures (JUnitCore)"
+          mapfile -t results < <(grep -E '^OK \([1-9][0-9]* tests\)$' "$RUNNER_TEMP/preview-gradle.log")
+          test "${#results[@]}" -eq 1
+          [[ "${results[0]}" =~ ^OK\ \(([1-9][0-9]*)\ tests\)$ ]]
+          test "${BASH_REMATCH[1]}" -ge 11
+          echo "JVM tests: ${BASH_REMATCH[1]} passed, 0 failures (JUnitCore)"
           mapfile -t apks < <(find build/outputs/apk/lawnWithQuickstepGithub/release -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           mkdir -p "$RUNNER_TEMP/preview-input"
@@ -99,15 +117,13 @@ jobs:
 
   sign-preview:
     needs: build
-    if: >-
-      always() && github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan' &&
-      (needs.build.result == 'success' || (needs.build.result == 'skipped' && (github.event.head_commit.message == 'Recover authorized Preview 52415909697 with binary manifest verification' && github.event.before == '0462f5b086212d4fd4677d555071e92b135d340b')))
+    if: needs.build.result == 'success' && github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
     permissions:
       actions: read
       contents: read
     env:
-      APK_SOURCE_SHA: ${{ needs.build.result == 'skipped' && '8d76cf9c61dbbac5c55a77a0e6ca73f3b9879448' || github.sha }}
-      APK_SOURCE_RUN: ${{ needs.build.result == 'skipped' && '52415909697' || github.run_id }}
+      APK_SOURCE_SHA: ${{ github.sha }}
+      APK_SOURCE_RUN: ${{ github.run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -116,45 +132,11 @@ jobs:
           distribution: zulu
           java-version: '21'
       - name: Download current build input
-        if: needs.build.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: preview-unsigned-${{ github.run_id }}
-          path: ${{ runner.temp }}/preview-input
-      - name: Verify original recovery artifact provenance
-        if: needs.build.result == 'skipped'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52415909697" | jq -e '
-            .id == 52415909697 and .head_branch == "devlatan"
-            and .head_sha == "8d76cf9c61dbbac5c55a77a0e6ca73f3b9879448"
-            and .status == "completed" and .conclusion == "failure"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52415909697/jobs?filter=latest" | jq -e '
-            any(.jobs[]; .name == "build" and .conclusion == "success")'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18101276533" | jq -e '
-            .id == 18101276533 and .name == "preview-unsigned-52415909697"
-            and .expired == false and .workflow_run.id == 52415909697
-            and .workflow_run.head_sha == "8d76cf9c61dbbac5c55a77a0e6ca73f3b9879448"
-            and .digest == "sha256:5ca2f3db3a98e51615d3d988d568f641dc91dc204c4ae16e08d8c9cf8f8eee22"'
-      - name: Download only the original unsigned APK
-        if: needs.build.result == 'skipped'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: preview-unsigned-52415909697
-          run-id: 52415909697
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
           digest-mismatch: error
           path: ${{ runner.temp }}/preview-input
-      - name: Confirm recovered APK SHA-256
-        if: needs.build.result == 'skipped'
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s  %s\n' '34d00e1d2f33b1f5df286d092c32c2367ed355e00e7f3539dfc3096610784a58' "$RUNNER_TEMP/preview-input/unsigned.apk" | sha256sum -c -
       - name: Locate and verify pinned signing tools
         shell: bash
         run: |
@@ -232,6 +214,7 @@ jobs:
           python3 - "$out/app-release.apk" <<'PY'
           import struct, sys, zipfile
           count = 0
+          abis = set()
           with zipfile.ZipFile(sys.argv[1]) as apk:
               # Read minSdkVersion from the binary AndroidManifest.xml resource map.
               manifest = apk.read("AndroidManifest.xml")
@@ -273,7 +256,9 @@ jobs:
                           load_count += 1
                   assert load_count, name
                   count += 1
+                  abis.add(name.split("/")[1])
                   print("ELF 16 KiB PASS:", name)
+          assert abis == {"arm64-v8a", "x86_64"}, ("Missing expected native ABI", abis)
           print(f"ELF 16 KiB verified libraries: {count}")
           PY
           digest="$(sha256sum "$out/app-release.apk" | cut -d' ' -f1)"
