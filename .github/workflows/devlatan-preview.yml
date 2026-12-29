@@ -125,6 +125,8 @@ jobs:
           if-no-files-found: error
 
   sign-preview:
+    outputs:
+      signed-id: ${{ steps.signed.outputs.artifact-id }}
     needs: build
     if: needs.build.result == 'success' && github.repository == 'latanvillegas/lawnchair' && github.ref == 'refs/heads/devlatan'
     permissions:
@@ -284,6 +286,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           test "$(find "$out" -maxdepth 1 -type f | wc -l)" -eq 1
       - name: Upload the single verified APK
+        id: signed
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: app-branch-test-apk
@@ -304,13 +307,29 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED_ID: ${{ needs.sign-preview.outputs.signed-id }}
           INTERMEDIATE_ID: ${{ needs.build.outputs.intermediate-id }}
         run: |
           set -euo pipefail
-          [[ "$INTERMEDIATE_ID" =~ ^[0-9]+$ ]]
+          [[ "$INTERMEDIATE_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SIGNED_ID" =~ ^[1-9][0-9]*$ && "$SIGNED_ID" != "$INTERMEDIATE_ID" ]]
           endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts/$INTERMEDIATE_ID"
-          test "$(gh api "$endpoint" --jq '.workflow_run.id')" = "$GITHUB_RUN_ID"
-          test "$(gh api "$endpoint" --jq '.name')" = "preview-unsigned-$GITHUB_RUN_ID"
+          gh api "$endpoint" | jq -e --arg run "$GITHUB_RUN_ID" --arg id "$INTERMEDIATE_ID" '
+            (.id | tostring) == $id and (.workflow_run.id | tostring) == $run
+            and .name == ("preview-unsigned-" + $run)' >/dev/null
           gh api -X DELETE "$endpoint"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"             --jq '.artifacts | map(select(.expired == false)) | map(.name)' | tee "$RUNNER_TEMP/artifacts.json"
-          jq -e '. == ["app-branch-test-apk"]' "$RUNNER_TEMP/artifacts.json"
+
+          # The run listing can briefly include the deleted transfer. Retry reads only.
+          listing="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
+          for delay in 0 1 2 4 8 16; do
+            if (( delay )); then sleep "$delay"; fi
+            pages="$(gh api --paginate "$listing")"
+            if jq -se --arg id "$SIGNED_ID" '
+              [.[].artifacts[] | select(.expired != true) | {id, name, expired}]
+              == [{id: ($id | tonumber), name: "app-branch-test-apk", expired: false}]' <<<"$pages" >/dev/null; then
+              echo "Verified single signed Preview artifact $SIGNED_ID"
+              exit 0
+            fi
+          done
+          echo "::error::Expected only the signed Preview artifact after cleanup"
+          exit 1
