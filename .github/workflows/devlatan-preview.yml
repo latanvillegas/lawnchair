@@ -2,7 +2,7 @@ name: Devlatan Preview APK
 
 # Trigger once when this workflow is introduced/updated on this exact branch.
 # A normal source push does not implicitly start another Preview.
-# Preview checkpoint: structural removal compilation fixes (838c2283), Android 13+.
+# Preview checkpoint: residual XML export fix and regression guard (4020f696), Android 13+.
 on:
   push:
     branches: [devlatan]
