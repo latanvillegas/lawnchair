@@ -1,5 +1,6 @@
 """Source-level contract checks (not a substitute for device traffic tests)."""
 from pathlib import Path
+import re
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -271,6 +272,30 @@ class FeaturePruningContract(unittest.TestCase):
         self.assertIsNotNone(content.find(f"View[@{ns}id='@+id/background']"))
         for override in (ROOT / "lawnchair/res").glob("layout*/task_desktop.xml"):
             self.fail(f"Obsolete desktop layout overrides canonical Quickstep layout: {override}")
+
+    def test_removed_widget_builder_has_no_production_callers(self):
+        # Cover all application Java/Kotlin source roots, not just the builder itself.
+        source_roots = (
+            "src", "src_plugins", "src_flags", "src_shortcuts_overrides",
+            "compose/facade/core", "compose/facade/enabled", "compose/features",
+            "lawnchair/src", "tests/shared",
+            "quickstep/src", "quickstep/dagger", "quickstep/recents_ui_overrides/src",
+            "quickstep/src_protolog",
+        )
+        obsolete = re.compile(r"\bputWidget\s*\(|\bTAG_APPWIDGET\b")
+        violations = []
+        for directory in source_roots:
+            for path in (ROOT / directory).rglob("*"):
+                if path.suffix not in (".kt", ".java") or not path.is_file():
+                    continue
+                if obsolete.search(path.read_text(encoding="utf-8")):
+                    violations.append(str(path.relative_to(ROOT)))
+        self.assertEqual([], violations)
+
+        exporter = (ROOT / "src/com/android/launcher3/util/LayoutImportExportHelper.kt").read_text()
+        for method in ("putApp(", "putShortcut(", "putFolder("):
+            self.assertIn(method, exporter)
+        self.assertNotIn("LauncherAppWidgetInfo", exporter)
 
     def test_prediction_engines_removed(self):
         self.assertFalse((SRC / "predictions").is_dir() and any((SRC / "predictions").iterdir()))
