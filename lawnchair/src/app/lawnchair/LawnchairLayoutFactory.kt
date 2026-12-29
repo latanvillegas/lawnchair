@@ -41,6 +41,6 @@ class LawnchairLayoutFactory(context: Context) :
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        // The activity owns the inflater and FontManager is a shared singleton.
     }
 }

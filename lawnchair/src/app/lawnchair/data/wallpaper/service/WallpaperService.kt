@@ -17,7 +17,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import javax.inject.Inject
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @LauncherAppSingleton
 class WallpaperService @Inject constructor(
@@ -26,14 +30,24 @@ class WallpaperService @Inject constructor(
 
     val dao = AppDatabase.Companion.INSTANCE.get(context).wallpaperDao()
 
-    suspend fun saveWallpaper(wallpaperManager: WallpaperManager) {
+    private val wallpaperMutex = Mutex()
+
+    suspend fun saveWallpaper(wallpaperManager: WallpaperManager, onlyIfEmpty: Boolean = false) {
         try {
-            val wallpaperDrawable = wallpaperManager.drawable
-            val currentBitmap = (wallpaperDrawable as BitmapDrawable).toBitmap()
+            withContext(Dispatchers.IO) {
+                wallpaperMutex.withLock {
+                    val existingWallpapers = loadTopWallpapersLocked()
+                    if (onlyIfEmpty && existingWallpapers.isNotEmpty()) return@withLock
 
-            val byteArray = bitmapToByteArray(currentBitmap)
-
-            saveWallpaper(byteArray)
+                    val wallpaperDrawable = wallpaperManager.drawable as? BitmapDrawable
+                        ?: return@withLock
+                    val currentBitmap = wallpaperDrawable.toBitmap()
+                    val byteArray = bitmapToByteArray(currentBitmap)
+                    saveWallpaperLocked(byteArray, existingWallpapers)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("WallpaperChange", "Error detecting wallpaper change: ${e.message}")
         }
@@ -45,12 +59,10 @@ class WallpaperService @Inject constructor(
             .joinToString("") { "%02x".format(it) }
     }
 
-    private suspend fun saveWallpaper(imageData: ByteArray) {
+    private suspend fun saveWallpaperLocked(imageData: ByteArray, existingWallpapers: List<Wallpaper>) {
         val timestamp = System.currentTimeMillis()
 
         val checksum = calculateChecksum(imageData)
-
-        val existingWallpapers = loadTopWallpapers()
 
         if (existingWallpapers.any { it.checksum == checksum }) {
             Log.d("WallpaperService", "Wallpaper already exists with checksum: $checksum")
@@ -89,27 +101,30 @@ class WallpaperService @Inject constructor(
         }
     }
 
-    suspend fun updateWallpaperRank(selectedWallpaper: Wallpaper) {
-        val topWallpapers = loadTopWallpapers()
-        val currentTime = System.currentTimeMillis()
+    suspend fun updateWallpaperRank(selectedWallpaper: Wallpaper) = withContext(Dispatchers.IO) {
+        wallpaperMutex.withLock {
+            val topWallpapers = loadTopWallpapersLocked()
+            val currentTime = System.currentTimeMillis()
 
-        dao.updateWallpaper(selectedWallpaper.id, rank = 0, timestamp = currentTime)
+            dao.updateWallpaper(selectedWallpaper.id, rank = 0, timestamp = currentTime)
 
-        for (wallpaper in topWallpapers) {
-            if (wallpaper.id != selectedWallpaper.id) {
-                dao.updateRank(wallpaper.rank)
+            for (wallpaper in topWallpapers) {
+                if (wallpaper.id != selectedWallpaper.id) {
+                    dao.updateRank(wallpaper.rank)
+                }
             }
         }
     }
 
-    fun getTopWallpapers(): List<Wallpaper> = runBlocking { loadTopWallpapers() }
+    suspend fun loadTopWallpapers(): List<Wallpaper> = withContext(Dispatchers.IO) {
+        wallpaperMutex.withLock { loadTopWallpapersLocked() }
+    }
 
     /**
      * Returns the most recent wallpapers. Entries whose image can't be read are removed: a backup
-     * contains the list but not the images, so after a restore the paths may lead nowhere or into
-     * the data of another app.
+     * contains the list but not the images. Called only with wallpaperMutex held, on the IO dispatcher.
      */
-    suspend fun loadTopWallpapers(): List<Wallpaper> {
+    private suspend fun loadTopWallpapersLocked(): List<Wallpaper> {
         val (readable, unreadable) = dao.getTopWallpapers().partition { File(it.imagePath).canRead() }
         unreadable.forEach { dao.deleteWallpaper(it.id) }
         return readable
@@ -141,7 +156,7 @@ class WallpaperService @Inject constructor(
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        // The Room database belongs to AppDatabase; this service owns no closeable resources.
     }
     companion object {
         @JvmField

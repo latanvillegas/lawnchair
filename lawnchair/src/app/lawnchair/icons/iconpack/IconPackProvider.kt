@@ -32,11 +32,13 @@ class IconPackProvider @Inject constructor(
         if (packageName.isEmpty()) {
             return null
         }
-        return iconPacks.getOrPut(packageName) {
-            try {
-                CustomIconPack(context, packageName)
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
+        return synchronized(iconPacks) {
+            iconPacks.getOrPut(packageName) {
+                try {
+                    CustomIconPack(context, packageName)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
             }
         }
     }
@@ -66,7 +68,9 @@ class IconPackProvider @Inject constructor(
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        synchronized(iconPacks) {
+            iconPacks.clear()
+        }
     }
 
     companion object {

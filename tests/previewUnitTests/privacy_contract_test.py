@@ -445,6 +445,58 @@ class FirstLaunchStabilityContract(unittest.TestCase):
         self.assertIn("activity.application.unregisterActivityLifecycleCallbacks(this)", manager)
 
 
+class WallpaperLifecycleContract(unittest.TestCase):
+    def test_wallpaper_io_is_suspendable_and_has_one_serialized_owner(self):
+        service = read("data/wallpaper/service/WallpaperService.kt")
+        manager = read("wallpaper/WallpaperManagerCompat.kt")
+        self.assertNotIn("runBlocking", service)
+        self.assertIn("private val wallpaperMutex = Mutex()", service)
+        self.assertIn("withContext(Dispatchers.IO)", service)
+        self.assertGreaterEqual(service.count("wallpaperMutex.withLock"), 3)
+        self.assertIn("if (onlyIfEmpty && existingWallpapers.isNotEmpty())", service)
+        self.assertIn("catch (e: CancellationException)", service)
+        self.assertIn("WallpaperService.INSTANCE.get(context)", manager)
+        self.assertIn("onlyIfEmpty = true", manager)
+        self.assertIn("seedWallpaperJob?.isActive != true", manager)
+        self.assertNotIn("WallpaperService(context)", manager)
+
+    def test_popup_does_not_block_or_open_after_leaving_home(self):
+        launcher = read("LawnchairLauncher.kt")
+        self.assertNotIn(".getTopWallpapers()", launcher)
+        self.assertIn("wallpaperPopupJob = lifecycleScope.launch", launcher)
+        self.assertIn("WallpaperService.INSTANCE.get(this@LawnchairLauncher).loadTopWallpapers()", launcher)
+        self.assertIn("!hasBeenResumed() || !isInState(LauncherState.NORMAL)", launcher)
+        self.assertIn("override fun onPause() {\n        wallpaperPopupJob?.cancel()", launcher)
+
+    def test_carousel_cancels_view_work_without_aborting_user_wallpaper_action(self):
+        view = read("ui/popup/WallpaperCarouselView.kt")
+        model = read("data/wallpaper/model/WallpaperViewModel.kt")
+        self.assertIn("override fun onAttachedToWindow()", view)
+        self.assertIn("viewScope.cancel()", view)
+        self.assertIn("if (cardView.parent !== this@WallpaperCarouselView)", view)
+        self.assertIn("viewModel.applyWallpaper(wallpaper).join()", view)
+        self.assertNotIn("CoroutineScope(Dispatchers.IO).launch", view)
+        self.assertIn("fun applyWallpaper(wallpaper: Wallpaper) = viewModelScope.launch", model)
+        self.assertIn("withContext(Dispatchers.IO)", model)
+        self.assertIn("bitmap.recycle()", model)
+
+    def test_close_contracts_release_owned_resources_without_throwing(self):
+        paths = ("LawnchairLayoutFactory.kt", "LawnchairActivityCachingLogic.kt",
+                 "NotificationManager.kt", "DeviceProfileOverrides.kt",
+                 "icons/iconpack/IconPackProvider.kt", "icons/shape/IconShapeManager.kt",
+                 "data/iconoverride/IconOverrideRepository.kt",
+                 "data/wallpaper/service/WallpaperService.kt")
+        for path in paths:
+            self.assertNotIn('TODO("Not yet implemented")', read(path), path)
+        notifications = read("NotificationManager.kt")
+        icons = read("data/iconoverride/IconOverrideRepository.kt")
+        self.assertIn("scope.cancel()", notifications)
+        self.assertIn("notificationsMap.clear()", notifications)
+        self.assertIn("scope.cancel()", icons)
+        self.assertIn("updatePackageQueue.clear()", icons)
+        self.assertIn("iconPacks.clear()", read("icons/iconpack/IconPackProvider.kt"))
+
+
 class LauncherPerformanceContract(unittest.TestCase):
     def test_startup_does_not_block_on_manual_database_checkpoint(self):
         launcher = read("LawnchairLauncher.kt")

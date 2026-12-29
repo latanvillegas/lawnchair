@@ -23,6 +23,7 @@ import android.content.Intent
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.util.Log
 import android.util.Pair
 import android.view.Display
 import android.view.View
@@ -82,6 +83,8 @@ import com.android.systemui.shared.system.QuickStepContract
 import com.patrykmichalik.opto.core.onEach
 import dev.kdrag0n.monet.theme.ColorScheme
 import java.util.stream.Stream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -127,6 +130,10 @@ class LawnchairLauncher : QuickstepLauncher() {
         override fun onStateTransitionComplete(finalState: LauncherState) {}
     }
     private val clearSearchStateListener = object : StateManager.StateListener<LauncherState> {
+        override fun onStateTransitionStart(toState: LauncherState) {
+            if (toState != LauncherState.NORMAL) wallpaperPopupJob?.cancel()
+        }
+
         override fun onStateTransitionComplete(finalState: LauncherState) {
             if (finalState == LauncherState.NORMAL && mAppsView != null && mAppsView.isSearching) {
                 mAppsView?.post {
@@ -138,6 +145,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     private lateinit var colorScheme: ColorScheme
     private var hasBackGesture = false
+    private var wallpaperPopupJob: Job? = null
 
     val gestureController by unsafeLazy { GestureController(this) }
 
@@ -256,6 +264,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onStateBack() {
+        wallpaperPopupJob?.cancel()
         val searchInput = mAppsView?.searchUiManager?.editText
         val isSearching = mAppsView?.isSearching == true || searchInput?.hasFocus() == true
         if (isSearching) {
@@ -310,14 +319,31 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun showDefaultOptions(x: Float, y: Float) {
+        wallpaperPopupJob?.cancel()
         val showWallpaperCarousel = "+carousel" in preferenceManager2.launcherPopupOrder.firstCached()
 
         if (showWallpaperCarousel) {
-            show<LawnchairLauncher>(
-                this,
-                getPopupTarget(x, y),
-                OptionsPopupView.getOptions(this),
-            )
+            val target = getPopupTarget(x, y)
+            wallpaperPopupJob = lifecycleScope.launch {
+                val isEmpty = try {
+                    WallpaperService.INSTANCE.get(this@LawnchairLauncher).loadTopWallpapers().isEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("LawnchairLauncher", "Unable to load wallpaper history", e)
+                    true
+                }
+                if (!hasBeenResumed() || !isInState(LauncherState.NORMAL) ||
+                    AbstractFloatingView.hasOpenView(this@LawnchairLauncher, AbstractFloatingView.TYPE_OPTIONS_POPUP)
+                ) return@launch
+
+                show<LawnchairLauncher>(
+                    this@LawnchairLauncher,
+                    target,
+                    OptionsPopupView.getOptions(this@LawnchairLauncher),
+                    isEmpty,
+                )
+            }
         } else {
             super.showDefaultOptions(x, y)
         }
@@ -327,12 +353,12 @@ class LawnchairLauncher : QuickstepLauncher() {
         activityContext: ActivityContext?,
         targetRect: RectF,
         items: List<OptionItem>,
+        isEmpty: Boolean,
         shouldAddArrow: Boolean = false,
         width: Int = 0,
     ): OptionsPopupView<T>? where T : Context?, T : ActivityContext? {
         if (activityContext == null) return null
 
-        val isEmpty = WallpaperService.INSTANCE.get(this).getTopWallpapers().isEmpty()
         val layout = if (isEmpty) R.layout.longpress_options_menu else R.layout.wallpaper_options_popup
 
         val popup = activityContext.layoutInflater.inflate(layout, activityContext.dragLayer, false) as OptionsPopupView<T>
@@ -458,6 +484,11 @@ class LawnchairLauncher : QuickstepLauncher() {
                 )
             }
         }
+    }
+
+    override fun onPause() {
+        wallpaperPopupJob?.cancel()
+        super.onPause()
     }
 
     override fun onDestroy() {

@@ -70,7 +70,7 @@ class DeviceProfileOverrides @Inject constructor(
 
     fun getTextFactors() = TextFactors(preferenceManager2)
     override fun close() {
-        TODO("Not yet implemented")
+        // Preferences and grid definitions are shared or immutable.
     }
 
     data class DBGridInfo(

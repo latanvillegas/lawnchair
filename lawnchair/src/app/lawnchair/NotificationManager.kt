@@ -13,6 +13,7 @@ import com.android.launcher3.util.SafeCloseable
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,21 +27,25 @@ class NotificationManager @Inject constructor(
 
     private val scope = MainScope()
     private val notificationsMap = mutableMapOf<String, StatusBarNotification>()
+    private var isClosed = false
 
     val notifications: StateFlow<List<StatusBarNotification>>
         field = MutableStateFlow(emptyList<StatusBarNotification>())
 
     fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (isClosed) return
         notificationsMap[sbn.key] = sbn
         onChange()
     }
 
     fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (isClosed) return
         notificationsMap.remove(sbn.key)
         onChange()
     }
 
     fun onNotificationFullRefresh() {
+        if (isClosed) return
         scope.launch(Dispatchers.IO) {
             val tmpMap = runCatching {
                 NotificationListener.getInstanceIfConnected()?.activeNotifications?.associateBy { it.key }
@@ -60,7 +65,10 @@ class NotificationManager @Inject constructor(
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        isClosed = true
+        scope.cancel()
+        notificationsMap.clear()
+        onChange()
     }
 
     companion object {

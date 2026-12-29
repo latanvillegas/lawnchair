@@ -100,7 +100,7 @@ class LawnchairActivityCachingLogic @Inject constructor(
     ): String? = provider.getStateForApp(getApplicationInfo(item))
 
     override fun close() {
-        TODO("Not yet implemented")
+        // Preferences and the icon cache are owned by their respective singletons.
     }
 
     companion object {

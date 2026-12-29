@@ -27,7 +27,7 @@ class IconShapeManager @Inject constructor(
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        // This manager retains only the system icon shape; there is nothing to close.
     }
 
     companion object {
