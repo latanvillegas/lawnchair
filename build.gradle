@@ -127,9 +127,17 @@ allprojects {
 
 final def lawnchairPreview = providers.gradleProperty("lawnchairPreview").map { it == "true" }.getOrElse(false)
 
-final def buildCommit = providers.exec {
-    commandLine('git', 'rev-parse', '--short=7', 'HEAD')
-}.standardOutput.asText.get().trim()
+// In CI Preview, reuse a real source commit across workflow-only changes.
+// The exact checkout SHA and run are recorded separately by the signing workflow.
+final def previewSourceCommit = lawnchairPreview ? providers.gradleProperty("lawnchairPreviewSourceCommit").orNull : null
+if (previewSourceCommit != null && !(previewSourceCommit ==~ /[0-9a-f]{40}/)) {
+    throw new GradleException("Invalid Preview source commit")
+}
+final def buildCommit = previewSourceCommit != null ? previewSourceCommit.substring(0, 7) : (
+        providers.exec {
+            commandLine('git', 'rev-parse', '--short=7', 'HEAD')
+        }.standardOutput.asText.get().trim()
+)
 
 final def ciBuild = System.getenv("CI") == "true"
 final def ciRef = System.getenv("GITHUB_REF") ?: ""
@@ -139,7 +147,7 @@ final def isReleaseBuild = ciBuild
         || ciRef.endsWith("-beta")
         || ciRef.endsWith("-rc")
         || ciRef.endsWith("-stable"))
-final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildCommit})"
+final def devReleaseName = ciBuild && previewSourceCommit == null ? "Dev.(#${ciRunNumber})" : "Dev.(${buildCommit})"
 
 final def version = "16"
 final def releaseName = "Beta 1"

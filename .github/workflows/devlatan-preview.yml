@@ -23,10 +23,12 @@ jobs:
     timeout-minutes: 90
     outputs:
       intermediate-id: ${{ steps.intermediate.outputs.artifact-id }}
+      source-commit: ${{ steps.identity.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: recursive
+          fetch-depth: 16 # Bounded history for the stable Preview source identity.
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -71,9 +73,20 @@ jobs:
           echo "Android SDK verified: $sdk (platform 37.2, build-tools 37.0.0)"
       - name: Verify privacy source contracts
         run: python3 tests/previewUnitTests/privacy_contract_test.py
+      - name: Resolve stable Preview source commit
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_commit="$(python3 tests/previewUnitTests/preview_source_commit.py "$GITHUB_SHA")"
+          [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$source_commit" >> "$GITHUB_OUTPUT"
+          echo "Preview source commit: $source_commit (checkout: $GITHUB_SHA)"
       - name: Run focused JVM tests and assemble one release variant
         id: gradle-build
         shell: bash
+        env:
+          PREVIEW_SOURCE_COMMIT: ${{ steps.identity.outputs.commit }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -85,13 +98,9 @@ jobs:
           if [[ -x /usr/bin/time ]]; then
             timer=(/usr/bin/time -v)
           fi
-          # One authorized diagnostic build: INFO records cache keys/decisions without
-          # enabling Gradle DEBUG or publishing raw Kotlin/KSP reports as artifacts.
-          "${timer[@]}" ./gradlew --no-daemon --no-configuration-cache --profile --console=plain --stacktrace --info \
-            -PlawnchairPreview=true \
-            -Pkotlin.build.report.output=file -Pkotlin.build.report.include_compiler_arguments=false \
-            -Pkotlin.build.report.file.output_dir="$RUNNER_TEMP/preview-kotlin-reports" \
-            -Pksp.incremental.log=true \
+          # Keep the lightweight local profile and normal Gradle task outcomes.
+          "${timer[@]}" ./gradlew --build-cache --no-daemon --no-configuration-cache --profile --console=plain --stacktrace \
+            -PlawnchairPreview=true -PlawnchairPreviewSourceCommit="$PREVIEW_SOURCE_COMMIT" \
             :previewIconAppearanceTest :assembleLawnWithQuickstepGithubRelease | tee "$RUNNER_TEMP/preview-gradle.log"
       - name: Report local Gradle profile and runner memory
         if: ${{ !cancelled() && (steps.gradle-build.outcome == 'success' || steps.gradle-build.outcome == 'failure') }}
@@ -99,8 +108,6 @@ jobs:
         run: |
           free -m
           python3 tests/previewUnitTests/gradle_profile_summary.py
-          python3 tests/previewUnitTests/gradle_invalidation_summary.py \
-            "$RUNNER_TEMP/preview-gradle.log" "$RUNNER_TEMP/preview-kotlin-reports" build/kspCaches
       - name: Verify JVM test results and select unsigned APK
         shell: bash
         run: |
@@ -134,6 +141,7 @@ jobs:
       contents: read
     env:
       APK_SOURCE_SHA: ${{ github.sha }}
+      APK_BUILD_INPUTS_SHA: ${{ needs.build.outputs.source-commit }}
       APK_SOURCE_RUN: ${{ github.run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -185,6 +193,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$APK_BUILD_INPUTS_SHA" =~ ^[0-9a-f]{40}$ ]]
           umask 077
           work="$(mktemp -d "$RUNNER_TEMP/preview-sign.XXXXXX")"
           trap 'rm -rf "$work"' EXIT
@@ -218,6 +227,8 @@ jobs:
           "$tools/zipalign" -c -P 16 -v 4 "$out/app-release.apk"
           "$tools/aapt2" dump badging "$out/app-release.apk" > "$work/badging.txt"
           grep -E "^package: name='app\.lawnchair\.preview' versionCode='1600020100'" "$work/badging.txt"
+          grep -F "package: name='app.lawnchair.preview'" "$work/badging.txt" |
+            grep -F ".Dev.(${APK_BUILD_INPUTS_SHA:0:7})'"
           if grep -q 'application-debuggable' "$work/badging.txt"; then
             echo "::error::Preview APK is debuggable"
             exit 1
@@ -276,6 +287,7 @@ jobs:
           {
             echo "### Verified Preview"
             echo "APK source commit: $APK_SOURCE_SHA"
+            echo "Embedded Preview source identity: $APK_BUILD_INPUTS_SHA"
             echo "APK source run: $APK_SOURCE_RUN"
             echo "Signing workflow commit: $GITHUB_SHA"
             echo "Package: app.lawnchair.preview"
