@@ -748,6 +748,41 @@ class SelectiveUpstreamContract(unittest.TestCase):
 
 
 
+class DrawerSystemInsetsContract(unittest.TestCase):
+    def test_phone_background_uses_actual_window_status_bar_visibility(self):
+        drawer = read("allapps/views/SearchContainerView.kt")
+        self.assertIn("rootWindowInsets ?: insets", drawer)
+        self.assertIn("actualInsets.isVisible(WindowInsets.Type.statusBars())", drawer)
+        self.assertIn("windowStatusBarVisible = visible", drawer)
+        self.assertIn("windowStatusBarVisible ?: requestedStatusBarVisible", drawer)
+        self.assertIn("shouldExtendDrawerBackgroundToTop() = !isDrawerStatusBarVisible()", drawer)
+
+    def test_phone_cutout_is_not_capped_by_normalized_insets(self):
+        drawer = read("allapps/views/SearchContainerView.kt")
+        self.assertIn("getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout())", drawer)
+        self.assertIn("insets.displayCutout?.safeInsetTop", drawer)
+        phone_policy = drawer.split("// The normalized device-profile inset", 1)[1].split("fun updateStatusBarVisibility", 1)[0]
+        self.assertIn("maxOf(insets.top, windowStatusBarTop, safeTop)", phone_policy)
+        self.assertRegex(phone_policy, r"else \{\s+safeTop\s+\}")
+        self.assertNotIn("coerceIn", phone_policy)
+
+    def test_tablet_layout_and_visibility_updates_are_preserved(self):
+        drawer = read("allapps/views/SearchContainerView.kt")
+        self.assertIn("if (isTablet) requestedStatusBarVisible", drawer)
+        self.assertIn("if (requestedStatusBarVisible) insets.top else safeTop.coerceIn(0, insets.top)", drawer)
+        renderer = (ROOT / "src/com/android/launcher3/allapps/ActivityAllAppsContainerView.java").read_text()
+        self.assertIn("!mActivityContext.getDeviceProfile().getDeviceProperties().isTablet()", renderer)
+        dispatch = drawer.split("override fun dispatchApplyWindowInsets", 1)[1]
+        self.assertIn("cutoutChanged && !requestedStatusBarVisible", dispatch)
+        self.assertIn("cutoutChanged || visibilityChanged || (visible && statusTopChanged)", dispatch)
+        self.assertLess(dispatch.index("windowStatusBarVisible = visible"), dispatch.index("setInsets("))
+        self.assertIn("invalidateHeader()", dispatch)
+        self.assertIn("return super.dispatchApplyWindowInsets(insets)", dispatch)
+        detach = drawer.split("override fun onDetachedFromWindow", 1)[1].split("override fun dispatchApplyWindowInsets", 1)[0]
+        self.assertIn("windowStatusBarVisible = null", detach)
+        self.assertIn("displayCutoutTop = null", detach)
+
+
 class ManualHotseatContract(unittest.TestCase):
     def test_only_manual_hotseat_placement_remains(self):
         self.assertFalse((ROOT / "quickstep/src/com/android/launcher3/hybridhotseat/HotseatEduController.java").exists())
