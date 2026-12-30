@@ -1405,6 +1405,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void onDropCompleted(View target, DragObject d, boolean success) {}
 
+    /** Allow a fullscreen drawer to paint behind the cutout without moving its content. */
+    protected boolean shouldExtendDrawerBackgroundToTop() {
+        return false;
+    }
+
     /** Top system inset to reserve in this drawer, without changing global launcher insets. */
     protected int getDrawerTopInset(Rect insets) {
         return insets.top;
@@ -1696,6 +1701,15 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         final float topNoScale = panel.getTop() + translationY;
         final float topWithScale = topNoScale + verticalScaleOffset;
+        // Keep layout, header height and touch targets below the display cutout.
+        // Move only the painted edge. Fade out the extension as the sheet slides away.
+        float paintTop = topWithScale;
+        if (hasBottomSheet && shouldExtendDrawerBackgroundToTop()
+                && !mActivityContext.getDeviceProfile().getDeviceProperties().isTablet()
+                && panel.getTop() >= 0 && getHeight() > 0) {
+            float openness = 1f - Math.min(1f, Math.max(0f, translationY / getHeight()));
+            paintTop -= (panel.getTop() + mBottomSheetCornerRadii[0]) * openness;
+        }
         final float leftWithScale = left + horizontalScaleOffset;
         final float rightWithScale = right - horizontalScaleOffset;
         final float bottomWithOffset = panel.getBottom() + bottomOffsetPx;
@@ -1708,7 +1722,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
             mTmpRectF.set(
                     leftWithScale,
-                    topWithScale,
+                    paintTop,
                     rightWithScale,
                     bottomWithOffset);
             mTmpPath.reset();
@@ -1754,7 +1768,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             if (!isSearchBarFloating() || mUsingTabs) {
                 mTmpRectF.set(
                         leftWithScale,
-                        topWithScale,
+                        paintTop,
                         rightWithScale,
                         headerBottomWithScaleOnTablet);
                 mTmpPath.reset();

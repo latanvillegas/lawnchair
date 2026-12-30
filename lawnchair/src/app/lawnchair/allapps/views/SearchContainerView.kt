@@ -22,6 +22,8 @@ class SearchContainerView @JvmOverloads constructor(
 
     override fun shouldShowBottomSheetHandle() = false
 
+    override fun shouldExtendDrawerBackgroundToTop() = !statusBarVisible
+
     override fun getDrawerTopInset(insets: Rect): Int {
         if (statusBarVisible) return insets.top
         // Keep cutout protection, even when the status bar itself is hidden.
@@ -34,6 +36,7 @@ class SearchContainerView @JvmOverloads constructor(
         if (statusBarVisible == visible) return
         statusBarVisible = visible
         setInsets(mActivityContext.deviceProfile.insets)
+        invalidateHeader()
     }
 
     override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
